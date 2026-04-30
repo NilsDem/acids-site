@@ -345,16 +345,13 @@ function detailPage(entry) {
 
 async function copyAssets() {
   const assets = [
-    "Notion/Demo Press-kit/acids-eps-converted-to_pages-to-jpg-0001.jpg",
-    "Notion/Demo Press-kit/Rave/image.png",
-    "Notion/Demo Press-kit/AFTER/image.png",
-    "Notion/Demo Press-kit/AFTER/demo_after_drums.mp4",
-    "Notion/Demo Press-kit/AFTER/demo_after_midi.mp4",
-    "Notion/Demo Press-kit/All works collection/Past Works/The Call - Holly Herndon & Mat Dryhurst/holly_copie.png",
+    "site/demo_after_drums.mp4",
+    "site/demo_after_midi.mp4",
   ];
 
   for (const asset of assets) {
-    const source = join(root, "..", asset);
+    const source = join(root, "assets", asset);
+
     try {
       await stat(source);
       const target = join(distDir, "assets", asset);
@@ -365,7 +362,7 @@ async function copyAssets() {
     }
   }
 
-  const logoSource = join(root, "..", "images/logo/acids-logo-transparent.png");
+  const logoSource = join(root, "assets/logo/acids-logo-transparent.png");
   try {
     await stat(logoSource);
     await mkdir(join(distDir, "assets/logo"), { recursive: true });

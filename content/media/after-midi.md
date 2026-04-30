@@ -3,7 +3,7 @@ title: AFTER Ableton demo
 date: 2026
 type: demo
 tool: AFTER
-media: Notion/Demo Press-kit/AFTER/demo_after_midi.mp4
+media: /assets/site/demo_after_midi.mp4
 status: local asset
 ---
 
