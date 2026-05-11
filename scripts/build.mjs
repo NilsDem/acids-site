@@ -309,7 +309,7 @@ function mainNav(current = "") {
 
 function pageShell({ title, description, body, current = "" }) {
   return `<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="paper">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
