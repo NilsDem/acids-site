@@ -2,7 +2,7 @@
 title: Axel-Chemla Romeu Santos
 role: Former Phd within ACIDS team at IRCAM - STMS
 links:
-  domkirke.github.io: https://domkirke.github.io/
+  domkirke.github.io: https://a-chrmst.fyi
   scholar.google.com: https://scholar.google.com/citations?user=uSyykRwAAAAJ&hl=fr
 ---
 

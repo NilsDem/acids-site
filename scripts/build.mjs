@@ -318,6 +318,7 @@ function pageShell({ title, description, body, current = "" }) {
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <div class="bg-image" aria-hidden="true"></div>
   <header class="topbar">
     <a class="brand" href="/"><img src="/assets/logo/acids-logo-transparent.png" alt=""><span>ACIDS</span></a>
     ${mainNav(current)}
@@ -369,6 +370,28 @@ async function copyAssets() {
     await copyFile(logoSource, join(distDir, "assets/logo/acids-logo-transparent.png"));
   } catch {
     // Logo is optional for builds outside the ACIDS folder.
+  }
+
+  const fontsSource = join(root, "assets/fonts");
+  try {
+    const files = await readdir(fontsSource);
+    await mkdir(join(distDir, "assets/fonts"), { recursive: true });
+    for (const file of files) {
+      await copyFile(join(fontsSource, file), join(distDir, "assets/fonts", file));
+    }
+  } catch {
+    // Fonts are optional for builds outside the ACIDS folder.
+  }
+
+  const imagesSource = join(root, "assets/images");
+  try {
+    const files = await readdir(imagesSource);
+    await mkdir(join(distDir, "assets/images"), { recursive: true });
+    for (const file of files) {
+      await copyFile(join(imagesSource, file), join(distDir, "assets/images", file));
+    }
+  } catch {
+    // Images are optional for builds outside the ACIDS folder.
   }
 }
 
@@ -469,7 +492,66 @@ async function build() {
   }), "utf8");
 }
 
+const FONT_FACES = [
+  ["Argentum Sans", "ArgentumSans-Thin.ttf", 100, "normal"],
+  ["Argentum Sans", "ArgentumSans-ThinItalic.ttf", 100, "italic"],
+  ["Argentum Sans", "ArgentumSans-ExtraLight.ttf", 200, "normal"],
+  ["Argentum Sans", "ArgentumSans-ExtraLightItalic.ttf", 200, "italic"],
+  ["Argentum Sans", "ArgentumSans-Light.ttf", 300, "normal"],
+  ["Argentum Sans", "ArgentumSans-LightItalic.ttf", 300, "italic"],
+  ["Argentum Sans", "ArgentumSans-Regular.ttf", 400, "normal"],
+  ["Argentum Sans", "ArgentumSans-Italic.ttf", 400, "italic"],
+  ["Argentum Sans", "ArgentumSans-Medium.ttf", 500, "normal"],
+  ["Argentum Sans", "ArgentumSans-MediumItalic.ttf", 500, "italic"],
+  ["Argentum Sans", "ArgentumSans-SemiBold.ttf", 600, "normal"],
+  ["Argentum Sans", "ArgentumSans-SemiBoldItalic.ttf", 600, "italic"],
+  ["Argentum Sans", "ArgentumSans-Bold.ttf", 700, "normal"],
+  ["Argentum Sans", "ArgentumSans-BoldItalic.ttf", 700, "italic"],
+  ["Argentum Sans", "ArgentumSans-ExtraBold.ttf", 800, "normal"],
+  ["Argentum Sans", "ArgentumSans-ExtraBoldItalic.ttf", 800, "italic"],
+  ["Argentum Sans", "ArgentumSans-Black.ttf", 900, "normal"],
+  ["Argentum Sans", "ArgentumSans-BlackItalic.ttf", 900, "italic"],
+  ["DIN", "DIN-Light.ttf", 300, "normal"],
+  ["DIN", "DIN-Regular.ttf", 400, "normal"],
+  ["DIN", "DIN-Medium.ttf", 500, "normal"],
+  ["DIN", "DIN-Bold.ttf", 700, "normal"],
+  ["DIN Black Alternate", "DIN-BlackAlternate.ttf", 900, "normal"],
+  ["Decalotype", "Decalotype-Light.otf", 300, "normal"],
+  ["Decalotype", "Decalotype-LightItalic.otf", 300, "italic"],
+  ["Decalotype", "Decalotype-Regular.otf", 400, "normal"],
+  ["Decalotype", "Decalotype-Italic.otf", 400, "italic"],
+  ["Decalotype", "Decalotype-Medium.otf", 500, "normal"],
+  ["Decalotype", "Decalotype-MediumItalic.otf", 500, "italic"],
+  ["Decalotype", "Decalotype-SemiBold.otf", 600, "normal"],
+  ["Decalotype", "Decalotype-SemiBoldItalic.otf", 600, "italic"],
+  ["Decalotype", "Decalotype-Bold.otf", 700, "normal"],
+  ["Decalotype", "Decalotype-BoldItalic.otf", 700, "italic"],
+  ["Decalotype", "Decalotype-ExtraBold.otf", 800, "normal"],
+  ["Decalotype", "Decalotype-ExtraBoldItalic.otf", 800, "italic"],
+  ["Decalotype", "Decalotype-Black.otf", 900, "normal"],
+  ["Decalotype", "Decalotype-BlackItalic.otf", 900, "italic"],
+  ["Gilroy", "Gilroy-Heavy.ttf", 900, "normal"],
+  ["Oswald", "Oswald-Regular.ttf", 400, "normal"],
+  ["Bounded", "Bounded-Bold.otf", 700, "normal"],
+];
+
+const fontFaceCss = FONT_FACES.map(([family, file, weight, style]) => {
+  const format = file.endsWith(".otf") ? "opentype" : "truetype";
+  return `@font-face {
+  font-family: "${family}";
+  src: url("/assets/fonts/${file}") format("${format}");
+  font-weight: ${weight};
+  font-style: ${style};
+  font-display: swap;
+}`;
+}).join("\n");
+
 const css = `
+${fontFaceCss}
+
+/* Available custom families above: "Argentum Sans", "DIN", "DIN Black Alternate",
+   "Decalotype", "Gilroy" (900 only), "Oswald" (400 only), "Bounded" (700 only).
+   Try one by putting it first in --font-body / --font-display below. */
 :root {
   --ink: #050505;
   --muted: #515151;
@@ -478,11 +560,11 @@ const css = `
   --soft: #f4f4f4;
   --acid: #b6ff00;
   --red: #ff4b4b;
-  --blue: #2248ff;
+  --orange :rgba(255, 170, 0, 0.85);
   --grid: rgba(5, 5, 5, 0.035);
   --grid-strong: rgba(5, 5, 5, 0.055);
-  --font-body: "Avenir Next", "Inter", "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Avenir Next Condensed", "DIN Condensed", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Decalotype", "Avenir Next", "Inter", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Oswald", "Avenir Next Condensed", "DIN Condensed", "Helvetica Neue", Arial, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -500,6 +582,25 @@ body {
   font-family: var(--font-body);
   line-height: 1.45;
 }
+.bg-image {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-image: url("/assets/images/background-bright.png");
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  animation: bg-drift 40s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes bg-drift {
+  0% { transform: scale(1.04) translate(0%, 0%); }
+  50% { transform: scale(1.05) translate(-0.8%, 0.6%); }
+  100% { transform: scale(1.04) translate(0.7%, -0.5%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bg-image { animation: none; }
+}
 a { color: inherit; text-decoration-thickness: 0.08em; text-underline-offset: 0.18em; }
 .topbar {
   position: sticky;
@@ -508,27 +609,31 @@ a { color: inherit; text-decoration-thickness: 0.08em; text-underline-offset: 0.
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.85rem clamp(1rem, 3vw, 2rem);
-  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  padding: 1.05rem clamp(1rem, 3vw, 2rem);
+  background: color-mix(in srgb, var(--paper) 35%, transparent);
   border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
 }
 .brand {
+font-family: var(--font-body); 
   display: flex;
   gap: 0.75rem;
   align-items: center;
   text-decoration: none;
 }
 .brand img {
+  
   width: 4.5rem;
   height: auto;
 }
-.brand span { font-weight: 800; letter-spacing: 0; }
+.brand span { font-size: 1.7rem; font-weight: 800; letter-spacing: 0; }
 .main-nav {
   display: flex;
-  gap: 0.9rem;
+  gap: 1.3rem;
   flex-wrap: wrap;
   align-items: center;
+  font-size: 1.3rem;
 }
 .nav-item {
   position: relative;
@@ -539,7 +644,7 @@ a { color: inherit; text-decoration-thickness: 0.08em; text-underline-offset: 0.
 }
 .nav-item:hover > a,
 .nav-item.active > a {
-  color: var(--blue);
+  color: var(--orange );
 }
 .submenu {
   position: absolute;
@@ -547,10 +652,11 @@ a { color: inherit; text-decoration-thickness: 0.08em; text-underline-offset: 0.
   left: 0;
   z-index: 20;
   display: none;
-  min-width: 12rem;
-  padding: 0.45rem;
+  min-width: 13rem;
+  padding: 0.5rem;
   background: var(--paper);
   border: 1px solid var(--ink);
+  font-size: 1.2rem;
 }
 .nav-item:hover .submenu,
 .nav-item:focus-within .submenu {
@@ -600,7 +706,7 @@ main { width: min(1200px, calc(100% - 2rem)); margin: 0 auto; }
 }
 .kicker {
   margin: 0 0 0.8rem;
-  color: var(--blue);
+  color: var(--orange );
   font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0;
@@ -678,8 +784,9 @@ section { padding: clamp(3rem, 7vw, 6rem) 0; }
 }
 .chips span {
   padding: 0.18rem 0.42rem;
+  color: var(--ink); 
   border: 1px solid var(--ink);
-  background: var(--acid);
+  background-color: var(--orange);
   font-size: 0.76rem;
 }
 .links-row {
@@ -774,7 +881,7 @@ video {
   margin: 0 0 1rem;
 }
 .press-prose a {
-  color: var(--blue);
+  color: var(--orange );
 }
 .people-grid {
   display: grid;
