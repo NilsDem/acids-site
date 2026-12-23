@@ -1,7 +1,7 @@
 ---
 title: Extracting lightweight neural networks from large models for embedded audio applications
 composer: David Genova
-date: 2025-10-20
+date: 2022 to 2025
 place: Sorbonne Université
 category: thesis
 links:

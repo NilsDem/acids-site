@@ -10,7 +10,7 @@ MCF / HDR at Sorbonne University, STMS
 
 [https://esling.github.io/](https://esling.github.io/)
 
-**Axel-Chemla Romeu Santos**
+**Axel Chemla--Romeu-Santos**
 
 Former Phd within ACIDS team at IRCAM - STMS
 

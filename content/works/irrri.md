@@ -1,7 +1,7 @@
 ---
 title: IRRRI
 composer: Pierce Warnecke & Matthew Biederman
-date: 2025-10-14
+date: 2025-10
 location: Paris
 place: IRCAM
 type: collaboration
@@ -11,8 +11,6 @@ summary: Live performance using RAVE, TorchBend and JUNK to create distorted vie
 files:
   - https://youtu.be/lPYDI389Urs
 ---
-
-# IRRRI - Pierce Warnecke & Matthew Biederman
 
 IRRRI is a speculative audiovisual archaeology of our present, imagined from a distant future in which researchers sift through the debris of our media sphere to understand the collapse of our society.
 

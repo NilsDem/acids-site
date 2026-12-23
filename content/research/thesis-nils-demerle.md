@@ -1,7 +1,7 @@
 ---
 title: Separating explicit and implicit control for expressive neural audio synthesis
 composer: Nils Demerlé
-date: 2025-10-31
+date: 2022 to 2025
 place: Sorbonne Université
 category: thesis
 links:

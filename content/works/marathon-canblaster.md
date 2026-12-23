@@ -1,7 +1,7 @@
 ---
 title: Marathon Festival
 composer: Canblaster x Neurotypique
-date: 2025-12-13
+date: 2025-12
 location: Paris
 place: Gaîté Lyrique / IRCAM
 type: collaboration
