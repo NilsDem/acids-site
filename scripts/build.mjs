@@ -272,14 +272,13 @@ function listItem(entry, selected) {
   const subtitle = [
     entry.date ? `<span>${escapeHtml(formatDate(entry.date, { short: true }))}</span>` : "",
     entry.role ? `<span>${escapeHtml(entry.role)}</span>` : "",
-    tag(entry.type),
   ].filter(Boolean).join(" ");
   const summary = summaryOf(entry);
-  return `<li><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>
-        <h2>${escapeHtml(entry.title)}</h2>
+  return `<li>
+        <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${entry.type ? `&nbsp;${tag(entry.type)}` : ""}</h2>
         ${subtitle ? `<p class="subtitle">${subtitle}</p>` : ""}
         ${summary ? `<p class="summary">${escapeHtml(summary)}</p>` : ""}
-      </a></li>`;
+      </li>`;
 }
 
 function facts(entry) {
@@ -663,18 +662,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 /* List on the left, selected entry on the right */
 .split { display: grid; grid-template: minmax(0, 1fr) / minmax(300px, 5fr) 8fr; min-height: 0; }
 .list { overflow-y: auto; background: var(--paper); border-right: var(--rule); }
-.list ul { padding: 0; list-style: none; }
-.list li { border-bottom: var(--rule); }
-.entry { display: block; padding: 16px var(--pad) 18px; text-decoration: none; }
-.entry:hover { background: var(--soft); }
-.entry[aria-current] { background: var(--ink); color: var(--paper); }
-.entry:focus-visible { outline-offset: -4px; }
-.entry[aria-current]:focus-visible { outline-color: var(--paper); }
-.entry h2 { font-size: 23px; }
-.subtitle { margin-top: 4px; font-size: 15px; }
+.list ul { padding: var(--pad); list-style: none; }
+.list li + li { margin-top: 30px; }
+.list h2 { font-size: 23px; }
+.entry { text-decoration: none; }
+.entry:hover, .entry[aria-current] { text-decoration: underline; }
+.subtitle { margin-top: 3px; font-size: 15px; }
 .tag { font: 400 13px/1.4 var(--font-mono); white-space: nowrap; }
-.summary { margin-top: 6px; color: var(--muted); line-height: 1.35; }
-.entry[aria-current] .summary { color: inherit; }
+.summary { margin-top: 3px; color: var(--muted); line-height: 1.35; }
 
 .detail { overflow-y: auto; }
 [data-selected="true"] .detail { background: var(--paper); }
