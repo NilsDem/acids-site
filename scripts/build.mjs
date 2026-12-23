@@ -273,10 +273,10 @@ function tag(entry) {
 
 function listItem(entry, selected) {
   const summary = summaryOf(entry);
-  const date = entry.date ? `<p class="tag date">${escapeHtml(formatDate(entry.date, { short: true }))}</p>` : "";
+  const credit = [entry.composer, formatDate(entry.date, { short: true })].filter(Boolean).join(", ");
   return `<li>
         <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${tag(entry) && `&nbsp;${tag(entry)}`}</h2>
-        ${date}
+        ${credit ? `<p class="tag credit">${escapeHtml(credit)}</p>` : ""}
         ${summary ? `<p class="summary">${escapeHtml(summary)}</p>` : ""}
       </li>`;
 }
@@ -634,7 +634,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .list ul { padding: var(--pad); list-style: none; }
 .list li + li { margin-top: 30px; }
 .list h2 { font-size: 23px; }
-.date { margin-top: 3px; color: var(--muted); }
+.list .credit { margin-top: 3px; color: var(--muted); white-space: normal; }
 .entry { text-decoration: none; }
 .entry:hover, .entry[aria-current] { text-decoration: underline; }
 .tag { font: 400 13px/1.4 var(--font-mono); white-space: nowrap; }
