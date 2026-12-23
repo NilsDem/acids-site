@@ -274,10 +274,11 @@ function listItem(entry, selected) {
 
 function facts(entry) {
   const place = [entry.place, entry.location].filter(Boolean).join(", ");
+  const date = formatDate(entry.date);
   const rows = [
     ["who", entry.composer || entry.role],
-    ["when", formatDate(entry.date)],
-    ["where", place],
+    // Works have both on one line.
+    ...(entry.section === "works" ? [["when", [date, place].filter(Boolean).join(", ")]] : [["when", date], ["where", place]]),
   ].filter(([, value]) => value);
   if (!rows.length) return "";
   return `<div class="facts">${rows.map(([name, value]) => `<p class="${name}">${escapeHtml(value)}</p>`).join("")}</div>`;
