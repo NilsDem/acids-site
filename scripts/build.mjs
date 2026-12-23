@@ -273,7 +273,7 @@ function tag(entry) {
 
 function listItem(entry, selected) {
   const summary = summaryOf(entry);
-  const credit = entry.composer && [creditOf(entry), formatDate(entry.date, { short: true }).replace(/ (?=\d{4})/g, "\u00a0")].filter(Boolean).join(", ");
+  const credit = entry.composer && [entry.composer, formatDate(entry.date, { short: true })].filter(Boolean).join(", ");
   return `<li>
         <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${tag(entry) && `&nbsp;${tag(entry)}`}</h2>
         ${credit ? `<p class="credit">${escapeHtml(credit)}</p>` : ""}
@@ -281,17 +281,10 @@ function listItem(entry, selected) {
       </li>`;
 }
 
-// "Collaboration with Molecule", "Solo live piece by Philippe Esling": the work's type, then its artist.
-function creditOf(entry) {
-  if (!entry.composer || !entry.type || entry.section !== "works") return entry.composer;
-  const type = entry.type[0].toUpperCase() + entry.type.slice(1);
-  return `${type} ${/^collaboration$/i.test(entry.type) ? "with" : "by"} ${entry.composer}`;
-}
-
 function facts(entry) {
   const place = [entry.place, entry.location].filter(Boolean).join(", ");
   const rows = [
-    ["who", creditOf(entry) || entry.role],
+    ["who", entry.composer || entry.role],
     ["when", formatDate(entry.date)],
     ["where", place],
   ].filter(([, value]) => value);
