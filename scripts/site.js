@@ -50,11 +50,10 @@ function measure() {
   const height = settings.scroll === "on" ? Math.max(view, host.querySelector("article")?.offsetHeight || 0) : view;
   layout = { width: area, height, cell, ratio: Math.min(devicePixelRatio, 2) };
   squares.style.setProperty("--height", `${height}px`);
-  layout.text = textBoxes();
 }
 
 function draw(canvas) {
-  const { width, height, cell, ratio, text } = layout;
+  const { width, height, cell, ratio } = layout;
   canvas.width = Math.round(width * ratio);
   canvas.height = Math.round(height * ratio);
   canvas.style.width = `${width}px`;
@@ -65,6 +64,7 @@ function draw(canvas) {
   const columns = Math.ceil(width / cell);
   const rows = Math.ceil(height / cell + 0.5);
   const line = 2 * ratio;
+  context.fillStyle = `rgb(255 255 255 / ${settings.lighten}%)`;
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
       const tile = TILES[canvas.order[(row * columns + column) % TILES.length]];
@@ -73,32 +73,10 @@ function draw(canvas) {
       const right = edge(column + 1);
       const bottom = edge(row + 0.5);
       context.drawImage(image, ...tile, x, y, right - x, bottom - y);
-      // Main page: fade the squares behind the text, but keep their grid lines.
-      if (canvas.section === "home" && text.some((box) => (
-        box.left * ratio < right && box.right * ratio > x && box.top * ratio < bottom && box.bottom * ratio > y
-      ))) {
-        context.fillStyle = `rgb(255 255 255 / ${settings.lighten}%)`;
-        context.fillRect(x + line, y + line, right - x - line, bottom - y - line);
-      }
+      // Lighten the pattern, but keep the grid lines.
+      context.fillRect(x + line, y + line, right - x - line, bottom - y - line);
     }
   }
-}
-
-// Where the main page's text is, relative to the squares.
-function textBoxes() {
-  const origin = squares.getBoundingClientRect();
-  return [...document.querySelectorAll(".home article > *")].map((element) => {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    const box = range.getBoundingClientRect();
-    const fixed = settings.scroll !== "on"; // the text moves over the squares: cover the full height
-    return {
-      left: Math.round(box.left - origin.left),
-      right: Math.round(box.right - origin.left),
-      top: fixed ? 0 : Math.round(box.top - origin.top),
-      bottom: fixed ? layout.height : Math.round(box.bottom - origin.top),
-    };
-  });
 }
 
 function drawnLine(name, parts) {

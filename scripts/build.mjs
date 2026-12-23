@@ -236,14 +236,14 @@ function youtubeEmbeds(entry) {
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-// "2026-03-25" -> "25 March 2026", "A to B" -> "A – B".
-function formatDate(value) {
+// "2026-03-25" -> "25 March 2026" (or "March 2026" when short), "A to B" -> "A – B".
+function formatDate(value, { short = false } = {}) {
   if (!value) return "";
   const parts = String(value).split(/\s+to\s+/).map((part) => {
     const match = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(part.trim());
     if (!match) return { text: part.trim() };
     const [, year, month, day] = match;
-    const dayMonth = [day ? Number(day) : "", MONTHS[Number(month) - 1]].filter(Boolean).join(" ");
+    const dayMonth = [!short && day ? Number(day) : "", MONTHS[Number(month) - 1]].filter(Boolean).join(" ");
     return { year, dayMonth, text: `${dayMonth} ${year}` };
   });
   const [from, to] = parts;
@@ -273,8 +273,10 @@ function tag(entry) {
 
 function listItem(entry, selected) {
   const summary = summaryOf(entry);
+  const date = entry.date && `<span class="tag">${escapeHtml(formatDate(entry.date, { short: true }))}</span>`;
+  const notes = [date, tag(entry)].filter(Boolean).map((note) => `&nbsp;${note}`).join("");
   return `<li>
-        <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${tag(entry) && `&nbsp;${tag(entry)}`}</h2>
+        <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${notes}</h2>
         ${summary ? `<p class="summary">${escapeHtml(summary)}</p>` : ""}
       </li>`;
 }
@@ -363,7 +365,7 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
       <div class="line-options">${LINES.map((line) => `<button type="button" data-set="line" data-value="${line}">${line}</button>`).join("")}</div>
       <div><button type="button" data-set="scroll" data-value="on" title="Background scrolls with the text">Scroll</button></div>
       <label>Fade <output></output><input type="range" data-slider="fade" data-unit=" ms" min="0" max="1000" step="10"></label>
-      <label title="Lighter squares behind the main page text">Light <output></output><input type="range" data-slider="lighten" data-unit="%" min="0" max="100" step="5"></label>
+      <label title="How much lighter the squares are">Light <output></output><input type="range" data-slider="lighten" data-unit="%" min="0" max="100" step="5"></label>
     </div>` : ""}
   </header>
   ${body}

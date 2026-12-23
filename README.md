@@ -4,7 +4,7 @@ Static website generated from Markdown content.
 
 ## Edit content
 
-- Home text, social links, menu position (`menu: side` or `menu: top`) and whether the background scrolls with the text (`background_scroll`), separation lines (`line: black`, `single`, `double` or `drawn`) and the speed of the background change (`fade_ms`) and how much lighter the squares are behind the main page text (`lighten_percent`): `content/site.md`
+- Home text, social links, menu position (`menu: side` or `menu: top`) and whether the background scrolls with the text (`background_scroll`), separation lines (`line: black`, `single`, `double` or `drawn`) and the speed of the background change (`fade_ms`) and how much lighter the background squares are (`lighten_percent`): `content/site.md`
 - News: `content/news/*.md`
 - Works: `content/works/*.md`
 - Technologies: `content/tech/*.md`
@@ -13,7 +13,7 @@ Static website generated from Markdown content.
 - Academic research: `content/academic-research.md`
 - Teaching / conferences: `content/teaching-confs.md`
 
-Each section page lists its entries on the left: title and one-sentence `summary` (or `role` for the team). Technologies also show their `type` as a `[tag]`. Clicking an entry opens it on the right.
+Each section page lists its entries on the left: title, `date` and one-sentence `summary` (or `role` for the team). Technologies also show their `type` as a `[tag]`. Clicking an entry opens it on the right.
 
 Each content file uses frontmatter for structured fields such as `composer`, `date`, `location`, `place`, `files`, `media`, `type` and `technologies`.
 
