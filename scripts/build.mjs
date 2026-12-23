@@ -171,7 +171,7 @@ function linkList(links) {
 }
 
 function isVideo(url) {
-  return /\.mp4$/i.test(url) || Boolean(extractYouTubeId(url));
+  return /\.mp4$/i.test(url) || Boolean(playerUrl(url));
 }
 
 function extractYouTubeId(url) {
@@ -190,9 +190,20 @@ function extractYouTubeId(url) {
   return "";
 }
 
+// The address to embed for a YouTube or Vimeo link, or "" for anything else.
+function playerUrl(url) {
+  const youtubeId = extractYouTubeId(url);
+  if (youtubeId) return `https://www.youtube.com/embed/${youtubeId}`;
+  // vimeo.com/123, vimeo.com/123/key (unlisted), vimeo.com/channels/name/123, player.vimeo.com/video/123?h=key
+  const [, id, key] = /^https?:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/|channels\/[\w-]+\/|groups\/[\w-]+\/videos\/)?(\d+)(?:\/(\w+))?\/?(?:[?#]|$)/i.exec(url) || [];
+  if (!id) return "";
+  const hash = key || /[?&]h=(\w+)/.exec(url)?.[1];
+  return `https://player.vimeo.com/video/${id}${hash ? `?h=${hash}` : ""}`;
+}
+
 function videoEmbed(url, title) {
   if (/\.mp4$/i.test(url)) return `<video controls preload="metadata" src="${escapeHtml(url)}"></video>`;
-  return `<iframe src="https://www.youtube.com/embed/${escapeHtml(extractYouTubeId(url))}" title="${escapeHtml(title)}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
+  return `<iframe src="${escapeHtml(playerUrl(url))}" title="${escapeHtml(title)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
 }
 
 // Full-width images, then videos ("media", "files" and, for works, addresses in the text).
@@ -202,7 +213,7 @@ function mediaBlock(entry) {
     ...(Array.isArray(entry.files) ? entry.files : []),
     ...(entry.section === "works" ? String(entry.body).match(/https?:\/\/[^\s)]+/g) || [] : []),
   ].filter((url) => url && isVideo(url));
-  const videos = [...new Map(urls.map((url) => [extractYouTubeId(url) || url, url])).values()];
+  const videos = [...new Map(urls.map((url) => [playerUrl(url) || url, url])).values()];
   const images = Array.isArray(entry.images) ? entry.images : [];
   if (!images.length && !videos.length) return "";
   return `<div class="media">

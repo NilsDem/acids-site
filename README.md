@@ -35,7 +35,7 @@ featured: true
 Main text of the page, written in Markdown.
 ```
 
-To add a new page, duplicate an existing Markdown file in the right `content/` folder, edit the frontmatter and body, then run `npm run build`. YouTube links in `files` on works pages are embedded automatically; `media` can be a YouTube URL or an `.mp4`.
+To add a new page, duplicate an existing Markdown file in the right `content/` folder, edit the frontmatter and body, then run `npm run build`. YouTube, Vimeo and `.mp4` addresses in `files` or `media` are embedded automatically.
 
 ## Build
 

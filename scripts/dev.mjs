@@ -141,6 +141,12 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
     return value;
   }
 
+  // Accepts a whole embed code (<iframe src="…">) in place of the address.
+  function videoAddress(value) {
+    const text = String(value).trim();
+    return /<iframe\b[^>]*?\ssrc=["']([^"']+)/i.exec(text)?.[1].replace(/&amp;/g, "&").replace(/^\/\//, "https://") || text;
+  }
+
   function checkUrl(value) {
     const url = String(value).trim();
     if (/^https?:\/\/\S+$|^\/\S+$|^mailto:\S+$/i.test(url)) return url;
@@ -205,9 +211,9 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
       if (value !== before[key] || (isNew && value)) changes[key] = key === "date" ? checkDate(value) : value;
     }
     if (fields.includes("videos") || fields.includes("links")) {
-      const videos = (fields.includes("videos") ? values.videos : before.videos).map((url) => String(url).trim()).filter(Boolean).map(checkUrl);
+      const videos = (fields.includes("videos") ? values.videos : before.videos).map(videoAddress).filter(Boolean).map(checkUrl);
       const wrong = videos.find((url) => !isVideo(url));
-      if (wrong) throw fail(400, `${wrong} is not a YouTube or .mp4 video. Add it under Links instead.`);
+      if (wrong) throw fail(400, `${wrong} is not a YouTube, Vimeo or .mp4 video. Add it under Links instead.`);
       const links = values.links.filter(({ label, url }) => label.trim() || url.trim());
       if (!same(videos, before.videos) || !same(links, before.links.filter(({ url }) => url))) {
         const { named, plain } = checkLinks(links);

@@ -11,7 +11,7 @@
     type: "Shown next to the title, like [tool] or [hardware].",
     logo: "Shown in the top right corner of the page.",
     images: "Shown full width after the text, in this order.",
-    videos: "YouTube addresses, or the path of an .mp4.",
+    videos: "A YouTube or Vimeo address (or embed code), or the path of an .mp4.",
     links: "Name, then address.",
   };
   // Papers use the same fields under other names.
