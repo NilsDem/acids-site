@@ -292,7 +292,7 @@ function facts(entry) {
   ].filter(([, value]) => value);
   if (!rows.length) return "";
   return `<dl class="facts">${rows
-    .map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`)
+    .map(([label, value]) => `<div><dt>${label}:</dt> <dd>${escapeHtml(value)}</dd></div>`)
     .join("")}</dl>`;
 }
 
@@ -310,9 +310,9 @@ function detail(entry, section) {
         ${tag(entry)}
       </header>
       ${facts(entry)}
+      <div class="prose">${markdownToHtml(bodyWithoutTitle(entry))}</div>
       ${mediaEmbed(entry)}
       ${youtubeEmbeds(entry)}
-      <div class="prose">${markdownToHtml(bodyWithoutTitle(entry))}</div>
       ${linkList(entry.links || nonYouTubeLinks(entry.files))}
     </article>`;
 }
@@ -650,13 +650,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .detail h1 { font-size: clamp(34px, 3.6vw, 56px); outline: none; overflow-wrap: break-word; }
 .detail header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 20px; }
 .back { display: none; }
-.facts { margin-bottom: 28px; border-bottom: var(--rule); }
-.facts div { display: grid; grid-template-columns: 90px 1fr; align-items: baseline; padding: 7px 0; border-top: var(--rule); }
-.facts dt { color: var(--muted); font-size: 15px; }
+.facts { margin-bottom: 28px; line-height: 1.5; }
+.facts dt, .facts dd { display: inline; }
+.facts dt { color: var(--muted); }
 .detail iframe, .detail video { display: block; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 20px; border: var(--rule); background: #000; }
 .prose { max-width: 66ch; overflow-wrap: break-word; }
 .prose > * + *, .home p + p { margin-top: 1em; }
 .prose ul { padding-left: 1.2em; }
+.prose:not(:empty) + :is(iframe, video, .youtube-grid, .media-link) { margin-top: 28px; }
+.media-link { display: inline-block; }
 .links-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
 .links-row a { max-width: 100%; padding: 8px 12px; border: var(--rule); text-decoration: none; overflow-wrap: anywhere; line-height: 1.2; }
 .links-row a:hover { background: var(--ink); color: var(--paper); }
