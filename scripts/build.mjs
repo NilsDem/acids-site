@@ -605,6 +605,8 @@ ${fontFaceCss}
   --menu-width: 0px;
   --list-width: max(300px, (100vw - var(--menu-width)) * 5 / 13);
   --divider: calc(var(--menu-width) + var(--list-width));
+  --bg-line: 0.50365;
+  --bg-width: max(var(--divider) / var(--bg-line), (100vw - var(--divider)) / (1 - var(--bg-line)));
   --font-body: "Decalotype", "Avenir Next", "Inter", "Helvetica Neue", Arial, sans-serif;
   --font-display: "Oswald", "Avenir Next Condensed", "DIN Condensed", "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -629,14 +631,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 /* The background is sized and placed so that the vertical grid line in the middle
    of the image (x = 1517 of 3012px) is the edge between the list and the entry. */
 .bg-image {
-  --line: 0.50365;
-  --width: max(var(--divider) / var(--line), (100vw - var(--divider)) / (1 - var(--line)));
   position: fixed;
   inset: -20px 0;
   z-index: -1;
   background: url("/assets/images/background-bright.png") no-repeat;
-  background-size: var(--width) auto;
-  background-position: calc(var(--divider) + 0.5px - var(--width) * var(--line)) center;
+  background-size: var(--bg-width) auto;
+  background-position: calc(var(--divider) + 0.5px - var(--bg-width) * var(--bg-line)) center;
   animation: bg-drift 40s ease-in-out infinite alternate;
 }
 /* Vertical only, so the grid line stays on the edge. */
@@ -682,7 +682,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .tag { font: 400 13px/1.4 var(--font-mono); white-space: nowrap; }
 .summary { margin-top: 3px; color: var(--muted); line-height: 1.35; }
 
-.detail { overflow-y: auto; }
+/* Same image and grid line as .bg-image, but it scrolls with the entry. */
+.detail {
+  overflow-y: auto;
+  background: var(--paper) url("/assets/images/background-bright.png") repeat-y local;
+  background-size: var(--bg-width) auto;
+  background-position: calc(0.5px - var(--bg-width) * var(--bg-line)) calc(50vh - var(--bg-width));
+}
 .detail article { max-width: 860px; padding: var(--pad) clamp(24px, 3vw, 48px) 64px; }
 .detail h1 { font-size: clamp(34px, 3.6vw, 56px); outline: none; overflow-wrap: break-word; }
 .detail header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 20px; }
@@ -713,6 +719,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
   .menu-switch { display: none; }
   .split { display: block; }
   [data-selected="true"] .list, [data-selected="false"] .detail { display: none; }
+  .detail { background: none; }
   .detail article { padding: var(--pad) var(--pad) 48px; }
   .back { display: inline-block; margin-bottom: 18px; }
 }
