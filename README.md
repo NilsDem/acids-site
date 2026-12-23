@@ -4,7 +4,7 @@ Static website generated from Markdown content.
 
 ## Edit content
 
-- Home text, social links and menu position (`menu: side` or `menu: top`): `content/site.md`
+- Home text, social links, menu position (`menu: side` or `menu: top`) and whether the background scrolls with the text (`background_scroll`): `content/site.md`
 - News: `content/news/*.md`
 - Works: `content/works/*.md`
 - Technologies: `content/tech/*.md`

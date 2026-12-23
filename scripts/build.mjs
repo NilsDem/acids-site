@@ -7,7 +7,7 @@ const contentDir = join(root, "content");
 const distDir = join(root, "dist");
 
 const args = new Set(process.argv.slice(2));
-// The local preview (npm run dev) adds a switch to compare the two menu positions.
+// The local preview (npm run dev) adds switches for the menu position and background scrolling.
 const preview = args.has("--watch");
 
 function escapeHtml(value = "") {
@@ -318,7 +318,7 @@ function detail(entry, section) {
 }
 
 function sectionPage(section, sections, site, entry) {
-  const body = `<main class="split" data-selected="${entry ? "true" : "false"}">
+  const body = `<main class="split" data-section="${section.id}" data-selected="${entry ? "true" : "false"}">
     <nav class="list" aria-label="${section.label}">
       <ul>${section.entries.map((item) => listItem(item, item === entry)).join("")}</ul>
     </nav>
@@ -336,26 +336,27 @@ function sectionPage(section, sections, site, entry) {
 
 function pageShell({ title, description, body, sections, site, current = "" }) {
   const menu = site.menu === "top" ? "top" : "side";
+  const scroll = site.background_scroll === false ? "off" : "on";
   return `<!doctype html>
-<html lang="en" data-menu="${menu}">
+<html lang="en" data-menu="${menu}" data-scroll="${scroll}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description || "ACIDS")}" />
   <link rel="stylesheet" href="/styles.css">
-  ${preview ? `<script>document.documentElement.dataset.menu = localStorage.getItem("menu") || "${menu}";</script>` : ""}
+  ${preview ? `<script>for (const key of ["menu", "scroll"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
   <script src="/site.js" defer></script>
 </head>
 <body>
-  <div class="bg-image" aria-hidden="true"></div>
   <header class="menu">
     <a class="brand" href="/"><img src="/assets/logo/acids-logo-transparent.png" alt=""><span>ACIDS</span></a>
     <nav aria-label="Main navigation">
       ${sections.map(({ id, label }) => `<a href="/${id}/"${id === current ? ' aria-current="page"' : ""}>${label}</a>`).join("\n      ")}
     </nav>
-    ${preview ? `<div class="menu-switch" role="group" aria-label="Menu position (preview only)">
-      <button type="button" data-set-menu="side">Side</button><button type="button" data-set-menu="top">Top</button>
+    ${preview ? `<div class="menu-switch" role="group" aria-label="Preview options">
+      <button type="button" data-set="menu" data-value="side">Side</button><button type="button" data-set="menu" data-value="top">Top</button>
+      <button type="button" data-set="scroll" data-value="on" title="Background scrolls with the text">Scroll</button>
     </div>` : ""}
   </header>
   ${body}
@@ -452,7 +453,7 @@ async function build() {
 
   await copyAssets();
   await writeFile(join(distDir, "styles.css"), css, "utf8");
-  await writeFile(join(distDir, "site.js"), clientScript, "utf8");
+  await copyFile(join(root, "scripts/site.js"), join(distDir, "site.js"));
 
   for (const section of sections) {
     await mkdir(join(distDir, section.id), { recursive: true });
@@ -466,77 +467,15 @@ async function build() {
     title: "ACIDS",
     description: site.summary,
     body: `<main class="home">
-    <h1>${escapeHtml(site.tagline)}</h1>
-    ${markdownToHtml(siteBody)}
+    <article>
+      <h1>${escapeHtml(site.tagline)}</h1>
+      ${markdownToHtml(siteBody)}
+    </article>
   </main>`,
     sections,
     site,
   }), "utf8");
 }
-
-// Clicking an entry swaps the right side in place, so the list keeps its scroll
-// position. Every entry is also a real page, so links work without this script.
-const clientScript = `
-const split = document.querySelector(".split");
-const list = document.querySelector(".list");
-let request = 0;
-let listScroll = 0;
-
-const samePath = (link) => link.pathname === location.pathname;
-
-async function show(url) {
-  const current = ++request;
-  try {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(response.status);
-    const page = new DOMParser().parseFromString(await response.text(), "text/html");
-    if (current !== request) return;
-    const wasSelected = split.dataset.selected === "true";
-    if (!wasSelected) listScroll = window.scrollY;
-    document.title = page.title;
-    document.getElementById("detail").replaceWith(document.adoptNode(page.getElementById("detail")));
-    split.dataset.selected = page.querySelector(".split").dataset.selected;
-    const selected = split.dataset.selected === "true";
-    for (const link of list.querySelectorAll(".entry")) {
-      if (samePath(link)) link.setAttribute("aria-current", "true");
-      else link.removeAttribute("aria-current");
-    }
-    window.scrollTo(0, selected ? 0 : listScroll);
-    if (selected) document.querySelector("#detail h1").focus({ preventScroll: true });
-  } catch {
-    if (current === request) location.reload();
-  }
-}
-
-if (split) {
-  history.scrollRestoration = "manual";
-  document.addEventListener("click", (event) => {
-    const link = event.target.closest(".entry, .back");
-    if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    if (samePath(link)) return;
-    history.pushState(null, "", link.href);
-    show(link.href);
-  });
-  window.addEventListener("popstate", () => show(location.href));
-  list.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
-}
-
-const buttons = document.querySelectorAll("[data-set-menu]");
-function markMenu() {
-  for (const button of buttons) {
-    button.setAttribute("aria-pressed", String(button.dataset.setMenu === document.documentElement.dataset.menu));
-  }
-}
-for (const button of buttons) {
-  button.addEventListener("click", () => {
-    document.documentElement.dataset.menu = button.dataset.setMenu;
-    localStorage.setItem("menu", button.dataset.setMenu);
-    markMenu();
-  });
-}
-markMenu();
-`;
 
 const FONT_FACES = [
   ["Argentum Sans", "ArgentumSans-Thin.ttf", 100, "normal"],
@@ -604,9 +543,7 @@ ${fontFaceCss}
   --pad: 24px;
   --menu-width: 0px;
   --list-width: max(300px, (100vw - var(--menu-width)) * 5 / 13);
-  --divider: calc(var(--menu-width) + var(--list-width));
-  --bg-line: 0.50365;
-  --bg-width: max(var(--divider) / var(--bg-line), (100vw - var(--divider)) / (1 - var(--bg-line)));
+  --edge: linear-gradient(#dedede, #dedede);
   --font-body: "Decalotype", "Avenir Next", "Inter", "Helvetica Neue", Arial, sans-serif;
   --font-display: "Oswald", "Avenir Next Condensed", "DIN Condensed", "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -628,33 +565,24 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; line-height: 1.
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-/* The background is sized and placed so that the vertical grid line in the middle
-   of the image (x = 1517 of 3012px) is the edge between the list and the entry. */
-.bg-image {
-  position: fixed;
-  inset: -20px 0;
-  z-index: -1;
-  background: url("/assets/images/background-bright.png") no-repeat;
-  background-size: var(--bg-width) auto;
-  background-position: calc(var(--divider) + 0.5px - var(--bg-width) * var(--bg-line)) center;
-  animation: bg-drift 40s ease-in-out infinite alternate;
-}
-/* Vertical only, so the grid line stays on the edge. */
-@keyframes bg-drift {
-  from { transform: translateY(-10px); }
-  to { transform: translateY(10px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .bg-image { animation: none; }
-}
+/* Background squares, drawn by site.js behind the entry (or the home text).
+   They start at the menu, so that a grid line falls on the list / entry edge. */
+.detail, .home { position: relative; isolation: isolate; overflow-y: auto; }
+.squares { --shift: 0px; z-index: -1; height: var(--height); width: calc(100% - var(--shift)); margin-left: var(--shift); overflow: hidden; pointer-events: none; }
+.detail .squares { --shift: calc(-1 * var(--list-width)); }
+.home .squares { --shift: -2px; }
+.squares canvas { position: absolute; top: 0; left: 0; }
+[data-scroll="on"] .squares { position: absolute; top: 0; left: 0; }
+[data-scroll="off"] .squares { position: sticky; top: 0; margin-bottom: calc(-1 * var(--height)); }
 
 /* Menu: "side" or "top", set by "menu" in content/site.md */
 [data-menu="side"] { --menu-width: 116px; }
 [data-menu="side"] body { grid-template: minmax(0, 1fr) / var(--menu-width) minmax(0, 1fr); }
 [data-menu="top"] body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
-.menu { display: flex; background: var(--paper); }
-[data-menu="side"] .menu { flex-direction: column; gap: 36px; padding: var(--pad) 18px; border-right: var(--rule); overflow-y: auto; }
-[data-menu="top"] .menu { align-items: center; gap: 40px; padding: 14px var(--pad); border-bottom: var(--rule); }
+/* Double grey lines, in the style of the squares */
+.menu { display: flex; background: var(--edge) left bottom 0 / 100% 1px no-repeat, var(--edge) left bottom 4px / 100% 1px no-repeat, var(--paper); }
+[data-menu="side"] .menu { flex-direction: column; gap: 36px; padding: var(--pad) 18px; overflow-y: auto; background: var(--edge) right 0 top / 1px 100% no-repeat, var(--edge) right 4px top / 1px 100% no-repeat, var(--paper); }
+[data-menu="top"] .menu { align-items: center; gap: 40px; padding: 14px var(--pad); }
 .brand { display: flex; align-items: center; gap: 12px; font: 400 26px/1 var(--font-display); letter-spacing: 0.08em; text-decoration: none; }
 .brand img { display: block; height: 26px; }
 [data-menu="side"] .brand { flex-direction: column; align-items: flex-start; gap: 10px; }
@@ -663,17 +591,18 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 [data-menu="top"] .menu nav { gap: 26px; }
 .menu nav a { padding-bottom: 2px; text-decoration: none; border-bottom: 1px solid transparent; }
 .menu nav a:hover, .menu nav a[aria-current] { border-bottom-color: var(--ink); }
-.menu-switch { display: flex; }
+.menu-switch { display: flex; flex-wrap: wrap; gap: 8px 0; }
 [data-menu="side"] .menu-switch { margin-top: auto; }
 [data-menu="top"] .menu-switch { margin-left: auto; }
 .menu-switch button { padding: 6px 7px; border: var(--rule); background: var(--paper); color: var(--ink); font: 600 11px/1 var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
-.menu-switch button + button { border-left: 0; }
+.menu-switch [data-value="top"] { margin-left: -1px; }
+[data-menu="top"] .menu-switch [data-set="scroll"] { margin-left: 8px; }
 .menu-switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 
 /* List on the left, selected entry on the right, over the background */
 .split { display: grid; grid-template: minmax(0, 1fr) / var(--list-width) minmax(0, 1fr); min-height: 0; }
-/* The grey line doubles the background's own grid line, just right of it. */
-.list { overflow-y: auto; background: linear-gradient(#dedede, #dedede) right 3px top / 1px 100% no-repeat var(--paper); }
+/* The grey line doubles the squares' own edge, which is just right of it. */
+.list { overflow-y: auto; background: var(--edge) right 3px top / 1px 100% no-repeat var(--paper); }
 .list ul { padding: var(--pad); list-style: none; }
 .list li + li { margin-top: 30px; }
 .list h2 { font-size: 23px; }
@@ -683,13 +612,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .tag { font: 400 13px/1.4 var(--font-mono); white-space: nowrap; }
 .summary { margin-top: 3px; color: var(--muted); line-height: 1.35; }
 
-/* Same image and grid line as .bg-image, but it scrolls with the entry. */
-.detail {
-  overflow-y: auto;
-  background: var(--paper) url("/assets/images/background-bright.png") repeat-y local;
-  background-size: var(--bg-width) auto;
-  background-position: calc(0.5px - var(--bg-width) * var(--bg-line)) calc(50vh - var(--bg-width));
-}
 .detail article { max-width: 860px; padding: var(--pad) clamp(24px, 3vw, 48px) 64px; }
 .detail h1 { font-size: clamp(34px, 3.6vw, 56px); outline: none; overflow-wrap: break-word; }
 .detail header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 20px; }
@@ -705,23 +627,23 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .links-row a { max-width: 100%; padding: 8px 12px; border: var(--rule); text-decoration: none; overflow-wrap: anywhere; line-height: 1.2; }
 .links-row a:hover { background: var(--ink); color: var(--paper); }
 
-.home { overflow-y: auto; padding: clamp(24px, 9vh, 96px) clamp(24px, 6vw, 96px); }
+.home article { padding: clamp(24px, 9vh, 96px) clamp(24px, 6vw, 96px); }
 .home h1 { margin-bottom: 28px; font-size: clamp(72px, 11vw, 160px); line-height: 1; }
 .home p { max-width: 62ch; font-size: 18px; }
 
 /* Phone: the menu is always on top; the list, then the entry full screen */
 @media (max-width: 860px) {
   :root { --pad: 18px; }
-  .bg-image { background-position: center; background-size: cover; }
-  body, [data-menu] body { display: block; height: auto; min-height: 100vh; overflow: visible; }
-  [data-menu] .menu { flex-direction: column; align-items: stretch; gap: 14px; padding: 14px var(--pad); border-right: 0; border-bottom: var(--rule); }
+  body, [data-menu] body { display: grid; grid-template: auto 1fr / minmax(0, 1fr); height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
+  [data-menu] .menu { flex-direction: column; align-items: stretch; gap: 14px; padding: 14px var(--pad); background: var(--edge) left bottom 0 / 100% 1px no-repeat, var(--edge) left bottom 4px / 100% 1px no-repeat, var(--paper); }
   [data-menu] .menu nav { flex-direction: row; flex-wrap: wrap; gap: 8px 14px; font-size: 16px; }
   [data-menu] .brand { flex-direction: row; align-items: center; gap: 12px; }
   .menu-switch { display: none; }
-  .split { display: block; }
+  .split { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .detail, .home { overflow: clip; }
+  .detail .squares { --shift: 0px; }
   [data-selected="true"] .list, [data-selected="false"] .detail { display: none; }
   .list { background: var(--paper); }
-  .detail { background: none; }
   .detail article { padding: var(--pad) var(--pad) 48px; }
   .back { display: inline-block; margin-bottom: 18px; }
 }
