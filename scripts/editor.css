@@ -1,0 +1,41 @@
+/* Editor, only in the local preview */
+
+html:not([data-edit="on"]) :is(.menu-switch > :not(.edit-toggle), .draft) { display: none; }
+[data-edit="on"] .edit-toggle button { background: var(--ink); color: var(--paper); }
+.new-entry { display: block; margin-bottom: 28px; padding: 0; border: 0; background: none; color: var(--ink); font: 400 23px/1.12 var(--font-display); cursor: pointer; }
+.new-entry:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+
+.editing > article { display: none; }
+.editor { max-width: calc(640px + 2 * clamp(24px, 3vw, 48px)); padding: 0 clamp(24px, 3vw, 48px) 64px; }
+.editor-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 -8px 20px; padding: 18px 8px 12px; background: var(--paper); }
+.editor-bar output { flex: 1 1 160px; color: var(--muted); font-size: 15px; line-height: 1.3; }
+.editor-bar .problem { color: #b00020; }
+.editor button, .view-bar button { padding: 7px 11px; border: var(--rule); background: var(--paper); color: var(--ink); font: 400 15px/1.2 var(--font-body); cursor: pointer; }
+.editor button:hover, .view-bar button:hover { background: var(--soft); }
+.editor .primary { background: var(--ink); color: var(--paper); }
+.editor .primary:hover { background: #333; }
+.view-bar { padding: 18px clamp(24px, 3vw, 48px) 0; }
+
+.editor fieldset { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
+.editor label, .editor legend { display: block; margin-bottom: 4px; padding: 0; color: var(--muted); font-size: 15px; }
+.editor small { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; line-height: 1.35; }
+.editor :is(input:not([type="checkbox"]), textarea, select) { display: block; width: 100%; min-width: 0; padding: 7px 9px; border: 1px solid #bbb; border-radius: 0; background: var(--paper); color: var(--ink); font: inherit; }
+.editor :is(input, textarea, select):focus { border-color: var(--ink); outline: 1px solid var(--ink); outline-offset: 0; }
+.editor textarea { min-height: 72px; resize: vertical; line-height: 1.45; field-sizing: content; }
+.editor textarea[data-id="body"] { min-height: 220px; }
+.editor input[data-id="title"] { font: 400 23px/1.2 var(--font-display); }
+.editor .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.editor .row { display: flex; gap: 8px; margin-bottom: 8px; }
+.editor .row .label { flex: 0 0 30%; width: 30%; }
+.editor .row button { flex: none; padding: 7px 10px; }
+.editor .check { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 17px; }
+.editor .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--ink); }
+.editor .pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.editor .pictures:empty { display: none; }
+.editor .pictures img { display: block; width: 100%; height: 100px; object-fit: contain; background: var(--soft); }
+.editor .pictures div { display: flex; gap: 6px; margin-top: 6px; }
+.editor .pictures button { padding: 4px 8px; font-size: 14px; }
+.editor .drop { margin: 0; padding: 18px; border: 1px dashed #999; background: var(--paper); color: var(--ink); text-align: center; cursor: pointer; }
+.editor .drop:hover, .editor .drop.over { border-color: var(--ink); background: var(--soft); }
+.editor .drop:focus-within { outline: 2px solid var(--ink); }
+.editor .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }

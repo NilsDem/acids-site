@@ -48,8 +48,15 @@ The generated website is written to `dist/`.
 ## Local preview
 
 ```sh
-cd dist
-python3 -m http.server 4173
+npm run dev
 ```
 
-Then open `http://localhost:4173`.
+Then open `http://localhost:4173`. It rebuilds when a file in `content/` changes; reload the page to see it. After changing a file in `scripts/`, stop it and start it again.
+
+## Editor
+
+The preview has an **Edit** button, which is never part of the published site. With it on, entries open as a form, "+ New entry" adds one, drafts are listed and the display options are shown. Saving (Cmd + S) writes the Markdown file in `content/`, so changes still have to be committed.
+
+- `images` are shown full width after the text; `logo` (technologies) in the top right corner. They are shrunk and stored in `assets/entries/`. Removing one from an entry leaves its file there.
+- `draft: true` keeps an entry off the published site.
+- The order of technologies and team members is `tech_order` and `team_order` in `content/site.md`.

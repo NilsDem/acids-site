@@ -35,8 +35,7 @@ function mount() {
   if (squares.parentNode !== host) host.prepend(squares);
   resizes.disconnect();
   resizes.observe(host);
-  const article = host.querySelector("article");
-  if (article) resizes.observe(article);
+  for (const content of host.querySelectorAll("form, article")) resizes.observe(content);
   measure();
 }
 
@@ -47,7 +46,7 @@ function measure() {
   const list = Math.max(300, area * 5 / 13); // same as --list-width in the styles
   const cell = phone.matches ? area / 3 : list / Math.max(2, Math.round(list / SQUARE));
   const view = phone.matches ? innerHeight - (settings.scroll === "on" ? menu.offsetHeight : 0) : host.clientHeight;
-  const height = settings.scroll === "on" ? Math.max(view, host.querySelector("article")?.offsetHeight || 0) : view;
+  const height = settings.scroll === "on" ? Math.max(view, host.querySelector("form, article")?.offsetHeight || 0) : view;
   layout = { width: area, height, cell, ratio: Math.min(devicePixelRatio, 2) };
   squares.style.setProperty("--height", `${height}px`);
 }
@@ -201,6 +200,7 @@ async function show(url) {
     const page = new DOMParser().parseFromString(await response.text(), "text/html");
     if (current !== request) return;
     update(() => swap(page));
+    document.dispatchEvent(new Event("page")); // tells the editor, in the preview
     document.querySelector(".detail h1")?.focus({ preventScroll: true });
   } catch (error) {
     console.error(error);
@@ -220,7 +220,7 @@ document.addEventListener("click", (event) => {
 addEventListener("popstate", () => show(location.href));
 document.querySelector(".entry[aria-current]")?.scrollIntoView({ block: "nearest" });
 
-/* ---------- Local preview only: switches for the menu, lines, scrolling, fade and lightness ---------- */
+/* ---------- Local preview only: display options, shown while editing ---------- */
 
 const buttons = document.querySelectorAll("[data-set]");
 function markButtons() {

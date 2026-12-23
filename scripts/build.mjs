@@ -1,4 +1,5 @@
-import { mkdir, readFile, readdir, rm, stat, writeFile, copyFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { mkdir, readFile, readdir, rm, stat, writeFile, copyFile as copy } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -7,10 +8,13 @@ const contentDir = join(root, "content");
 const distDir = join(root, "dist");
 
 const args = new Set(process.argv.slice(2));
-// The local preview (npm run dev) adds switches for the menu, lines, scrolling and fade.
+// The local preview (npm run dev) adds the editor, the display options and the drafts.
 const preview = args.has("--watch");
 // Added to the style and script links, so browsers never reuse an old copy.
 const version = Date.now().toString(36);
+
+// Copies instantly where the disk allows it, so that a rebuild stays quick.
+const copyFile = (from, to) => copy(from, to, constants.COPYFILE_FICLONE);
 
 function escapeHtml(value = "") {
   return String(value)
@@ -138,7 +142,7 @@ async function readEntries(section) {
   for (const name of names) {
     const source = await readFile(join(dir, name), "utf8");
     const [data, body] = parseFrontmatter(source);
-    if (data.draft) continue;
+    if (data.draft && !preview) continue;
     const slug = name.replace(/\.md$/, "");
     entries.push({
       ...data,
@@ -152,46 +156,22 @@ async function readEntries(section) {
   return entries.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
 }
 
+// Links under an entry, as [label, address]: the named ones, then any plain address in "files".
+function entryLinks(entry) {
+  const named = Array.isArray(entry.links) ? entry.links.map((href) => [href, href]) : Object.entries(entry.links || {});
+  const files = Array.isArray(entry.files) ? entry.files : [];
+  return [...named, ...files.filter((href) => !isVideo(href)).map((href) => [href, href])].filter(([, href]) => href);
+}
+
 function linkList(links) {
-  if (!links) return "";
-  const items = Array.isArray(links)
-    ? links.map((href) => [href, href])
-    : Object.entries(links);
-  const filtered = items.filter(([, href]) => href);
-  if (!filtered.length) return "";
-  return `<div class="links-row">${filtered
+  if (!links.length) return "";
+  return `<div class="links-row">${links
     .map(([label, href]) => `<a href="${escapeHtml(href)}"${linkAttrs(href)}>${escapeHtml(label)}</a>`)
     .join("")}</div>`;
 }
 
-function isYouTubeUrl(url) {
-  try {
-    const host = new URL(url).hostname.replace(/^www\./, "");
-    return host === "youtube.com" || host === "m.youtube.com" || host === "youtu.be";
-  } catch {
-    return false;
-  }
-}
-
-function nonYouTubeLinks(links) {
-  if (!Array.isArray(links)) return links;
-  return links.filter((href) => !isYouTubeUrl(href));
-}
-
-function mediaEmbed(entry) {
-  const media = entry.media || "";
-  if (!media) return "";
-  const youtubeId = extractYouTubeId(media);
-  if (youtubeId) {
-    return `<iframe class="youtube-embed" src="https://www.youtube.com/embed/${escapeHtml(youtubeId)}" title="${escapeHtml(entry.title)}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
-  }
-  if (/\.mp4$/i.test(media)) {
-    const src = media.startsWith("Notion/")
-      ? `/assets/${media.split("/").map(encodeURIComponent).join("/")}`
-      : media;
-    return `<video controls preload="metadata" src="${src}"></video>`;
-  }
-  return `<a class="media-link" href="${escapeHtml(media)}"${linkAttrs(media)}>${escapeHtml(media)}</a>`;
+function isVideo(url) {
+  return /\.mp4$/i.test(url) || Boolean(extractYouTubeId(url));
 }
 
 function extractYouTubeId(url) {
@@ -210,18 +190,25 @@ function extractYouTubeId(url) {
   return "";
 }
 
-function youtubeEmbeds(entry) {
-  if (entry.section !== "works") return "";
-  const bodyUrls = String(entry.body || "").match(/https?:\/\/[^\s)]+/g) || [];
-  const values = [
+function videoEmbed(url, title) {
+  if (/\.mp4$/i.test(url)) return `<video controls preload="metadata" src="${escapeHtml(url)}"></video>`;
+  return `<iframe src="https://www.youtube.com/embed/${escapeHtml(extractYouTubeId(url))}" title="${escapeHtml(title)}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
+}
+
+// Full-width images, then videos ("media", "files" and, for works, addresses in the text).
+function mediaBlock(entry) {
+  const urls = [
+    entry.media,
     ...(Array.isArray(entry.files) ? entry.files : []),
-    ...bodyUrls,
-  ];
-  const ids = [...new Set(values.map(extractYouTubeId).filter(Boolean))];
-  if (!ids.length) return "";
-  return `<section class="youtube-grid" aria-label="YouTube videos">
-    ${ids.map((id) => `<iframe src="https://www.youtube.com/embed/${escapeHtml(id)}" title="YouTube video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`).join("")}
-  </section>`;
+    ...(entry.section === "works" ? String(entry.body).match(/https?:\/\/[^\s)]+/g) || [] : []),
+  ].filter((url) => url && isVideo(url));
+  const videos = [...new Map(urls.map((url) => [extractYouTubeId(url) || url, url])).values()];
+  const images = Array.isArray(entry.images) ? entry.images : [];
+  if (!images.length && !videos.length) return "";
+  return `<div class="media">
+        ${images.map((src) => `<img src="${escapeHtml(src)}" alt="${escapeHtml(entry.title)}">`).join("")}
+        ${videos.map((url) => videoEmbed(url, entry.title)).join("")}
+      </div>`;
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -258,13 +245,14 @@ function summaryOf(entry) {
 
 // Only technologies show their type, as [tool] or [hardware].
 function tag(entry) {
+  if (entry.draft) return `<span class="tag">[draft]</span>`; // drafts only exist in the preview
   return entry.section === "tech" && entry.type ? `<span class="tag">[${escapeHtml(entry.type)}]</span>` : "";
 }
 
 function listItem(entry, selected) {
   const summary = summaryOf(entry);
   const credit = entry.composer && [entry.composer, formatDate(entry.date, { short: true })].filter(Boolean).join(", ");
-  return `<li>
+  return `<li${entry.draft ? ' class="draft"' : ""}>
         <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${tag(entry) && `&nbsp;${tag(entry)}`}</h2>
         ${credit ? `<p class="credit">${escapeHtml(credit)}</p>` : ""}
         ${summary ? `<p class="summary">${escapeHtml(summary)}</p>` : ""}
@@ -300,12 +288,12 @@ function detail(entry, section) {
       <header>
         <h1 tabindex="-1">${escapeHtml(entry.title)}</h1>
         ${tag(entry)}
+        ${entry.logo ? `<img class="logo" src="${escapeHtml(entry.logo)}" alt="">` : ""}
       </header>
       ${facts(entry)}
       <div class="prose">${proseHtml(entry)}</div>
-      ${mediaEmbed(entry)}
-      ${youtubeEmbeds(entry)}
-      ${linkList(entry.links || nonYouTubeLinks(entry.files))}
+      ${mediaBlock(entry)}
+      ${linkList(entryLinks(entry))}
     </article>`;
 }
 
@@ -360,15 +348,17 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
   const credit = site.artist_font === "mono" ? "mono" : "text";
   const lighten = Number(site.lighten_percent ?? 60);
   return `<!doctype html>
-<html lang="en" data-menu="${menu}" data-scroll="${scroll}" data-line="${line}" data-fade="${fade}" data-lighten="${lighten}" data-credit="${credit}">
+<html lang="en" data-menu="${menu}" data-scroll="${scroll}" data-line="${line}" data-fade="${fade}" data-lighten="${lighten}" data-credit="${credit}"${preview ? ' data-edit="off"' : ""}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description || "ACIDS")}" />
   <link rel="stylesheet" href="/styles.css?v=${version}">
-  ${preview ? `<script>for (const key of ["menu", "scroll", "line", "fade", "lighten", "credit"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
+  ${preview ? `<script>for (const key of ["menu", "scroll", "line", "fade", "lighten", "credit", "edit"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
   <script src="/site.js?v=${version}" defer></script>
+  ${preview ? `<link rel="stylesheet" href="/editor.css?v=${version}">
+  <script src="/editor.js?v=${version}" defer></script>` : ""}
 </head>
 <body>
   <header class="menu">
@@ -383,6 +373,7 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
       <div><button type="button" data-set="scroll" data-value="on" title="Background scrolls with the text">Scroll</button></div>
       <label>Fade <output></output><input type="range" data-slider="fade" data-unit=" ms" min="0" max="1000" step="10"></label>
       <label title="How much lighter the squares are">Light <output></output><input type="range" data-slider="lighten" data-unit="%" min="0" max="100" step="5"></label>
+      <div class="edit-toggle"><button type="button">Edit</button></div>
     </div>` : ""}
   </header>
   ${body}
@@ -441,24 +432,38 @@ async function copyAssets() {
   }
 }
 
+// Only the images that a page shows.
+async function copyEntryImages(entries) {
+  for (const path of new Set(entries.flatMap(({ logo, images }) => [logo, images].flat()).filter(Boolean))) {
+    if (!path.startsWith("/assets/")) continue;
+    try {
+      await mkdir(dirname(join(distDir, path)), { recursive: true });
+      await copyFile(join(root, path), join(distDir, path));
+    } catch {
+      console.warn(`Image not found: ${path}`);
+    }
+  }
+}
+
 async function build() {
   await rm(distDir, { recursive: true, force: true });
   await mkdir(distDir, { recursive: true });
 
   const siteSource = await readFile(join(contentDir, "site.md"), "utf8");
   const [site, siteBody] = parseFrontmatter(siteSource);
-  const order = {
-    tech: ["rave", "after", "nn", "torchbend", "flowsynth", "junk", "ravetable"],
-    team: ["philippe-esling", "axel-chemla", "nils-demerle", "david-genova", "guillaume-piccarreta"],
-  };
   const sections = [];
   for (const id of site.sections) {
     const entries = await readEntries(id);
-    if (order[id]) entries.sort((a, b) => order[id].indexOf(a.slug) - order[id].indexOf(b.slug));
+    // Tech and team follow the order given in site.md; anything not in it comes last.
+    const order = site[`${id}_order`];
+    const rank = ({ slug }) => (order.includes(slug) ? order.indexOf(slug) : order.length);
+    if (order) entries.sort((a, b) => rank(a) - rank(b));
     sections.push({ id, ...SECTIONS[id], entries });
   }
 
   await copyAssets();
+  await copyEntryImages(sections.flatMap((section) => section.entries));
+  if (preview) for (const file of ["editor.js", "editor.css"]) await copyFile(join(root, "scripts", file), join(distDir, file));
   await writeFile(join(distDir, "styles.css"), css, "utf8");
   await copyFile(join(root, "scripts/site.js"), join(distDir, "site.js"));
 
@@ -629,12 +634,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 /* List on the left, selected entry on the right, over the background */
 .split { display: grid; grid-template: minmax(0, 1fr) / var(--list-width) minmax(0, 1fr); min-height: 0; }
 .list { overflow-y: auto; padding: var(--pad); background: var(--rule-v); }
-.list ul { padding: 0; list-style: none; }
+.list ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 0; list-style: none; }
 .list .group { margin-bottom: 14px; color: var(--muted); font: 400 13px/1.4 var(--font-mono); }
 .list ul + .group { margin-top: 48px; }
-.list .socials li + li { margin-top: 8px; }
+.list .socials { gap: 8px; }
 .outside { text-transform: capitalize; }
-.list li + li { margin-top: 36px; }
 .list h2 { font-size: 23px; }
 .summary { margin-top: 3px; color: var(--muted); line-height: 1.35; }
 .credit { margin-top: 3px; font-size: 16px; line-height: 1.35; }
@@ -650,16 +654,19 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .detail article > * { max-width: 640px; } /* text and videos share one column */
 .detail h1 { font-size: clamp(34px, 3.6vw, 56px); outline: none; overflow-wrap: break-word; }
 .detail header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 20px; }
+.detail header:has(.logo) { flex-wrap: nowrap; max-width: none; }
+.detail .logo { flex: none; align-self: flex-start; height: 64px; max-width: 40%; margin-left: auto; object-fit: contain; object-position: right top; }
 .back { display: none; }
 .facts { margin-bottom: 28px; color: var(--muted); line-height: 1.45; }
 .facts .who { margin-bottom: 4px; color: var(--ink); font-size: 21px; line-height: 1.3; }
-.detail iframe, .detail video { display: block; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 20px; border: var(--rule); background: #000; }
+.media { display: grid; gap: 20px; }
+.media > * { display: block; width: 100%; }
+.media iframe, .media video { aspect-ratio: 16 / 9; border: var(--rule); background: #000; }
 .prose { overflow-wrap: break-word; text-align: justify; -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 8 4 4; }
 .prose .ragged { text-align: left; }
 .prose > * + *, .home p + p { margin-top: 1em; }
 .prose ul { padding-left: 1.2em; }
-.prose:not(:empty) + :is(iframe, video, .youtube-grid, .media-link) { margin-top: 28px; }
-.media-link { display: inline-block; }
+.prose:not(:empty) + .media { margin-top: 28px; }
 .links-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
 .links-row a { max-width: 100%; padding: 8px 12px; border: var(--rule); text-decoration: none; overflow-wrap: anywhere; line-height: 1.2; }
 .links-row a:hover { background: var(--ink); color: var(--paper); }
@@ -686,17 +693,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 }
 `;
 
-await build();
-
-if (args.has("--watch")) {
-  const { watch } = await import("node:fs");
-  console.log("Built dist/. Watching content and scripts...");
-  watch(contentDir, { recursive: true }, async () => {
-    try {
-      await build();
-      console.log("Rebuilt dist/.");
-    } catch (error) {
-      console.error(error);
-    }
-  });
+if (preview) {
+  const { serve } = await import("./dev.mjs");
+  await serve({ root, contentDir, distDir, sections: SECTIONS, build, parseFrontmatter, parseScalar, isVideo });
+} else {
+  await build();
 }
