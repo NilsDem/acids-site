@@ -101,7 +101,7 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
     const links = Array.isArray(data.links) ? data.links.map((link) => (Array.isArray(link) ? link : ["", link])) : [];
     const form = Object.fromEntries(TEXTS.map((key) => [key, [data[key] ?? ""].flat().join(", ")]));
     const groups = Object.keys(sections[section].groups || {});
-    if (groups.length && !groups.includes(form.category)) [form.category] = groups;
+    if (groups.length && !groups.includes(form.category)) form.category = sections[section].fallback;
     return {
       ...form,
       body,

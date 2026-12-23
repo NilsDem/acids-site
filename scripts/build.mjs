@@ -330,24 +330,23 @@ function sectionPage(section, sections, site, entry) {
 }
 
 // Every possible section; "sections" in site.md picks the ones shown, in order.
-// With groups, entries are listed under the heading of their "category".
+// With groups, entries are listed under the heading of their "category" ("fallback" if they have none).
 const SECTIONS = {
   news: { label: "News" },
   works: { label: "Works" },
   tech: { label: "Tech" },
-  research: { label: "Research", groups: { paper: "Papers", conference: "Conferences" } },
-  resources: { label: "Resources", groups: { education: "Education", media: "Medias", social: "Socials" } },
+  research: { label: "Research", groups: { thesis: "PhD theses", paper: "Papers", conference: "Conferences" }, fallback: "paper" },
+  resources: { label: "Resources", groups: { education: "Education", media: "Medias", social: "Socials" }, fallback: "education" },
   team: { label: "Team" },
 };
 
 function list(section, site, selected) {
   const items = (entries) => entries.map((item) => listItem(item, item === selected)).join("");
   if (!section.groups) return `<ul>${items(section.entries)}</ul>`;
-  const [fallback] = Object.keys(section.groups);
   return Object.entries(section.groups).map(([id, label]) => {
     const content = id === "social"
       ? (site.links || []).filter(([, href]) => href).map(([name, href]) => `<li><h2><a class="outside" href="${escapeHtml(href)}"${linkAttrs(href)}>${escapeHtml(name)}</a></h2></li>`).join("")
-      : items(section.entries.filter(({ category }) => (category in section.groups ? category : fallback) === id));
+      : items(section.entries.filter(({ category }) => (category in section.groups ? category : section.fallback) === id));
     return content && `<h2 class="group">${label}</h2>\n      <ul${id === "social" ? ' class="socials"' : ""}>${content}</ul>`;
   }).filter(Boolean).join("\n      ");
 }
