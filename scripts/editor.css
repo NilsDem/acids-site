@@ -14,6 +14,7 @@ html:not([data-edit="on"]) :is(.menu-switch > :not(.edit-toggle), .draft) { disp
 .editor button:hover, .view-bar button:hover { background: var(--soft); }
 .editor .primary { background: var(--ink); color: var(--paper); }
 .editor .primary:hover { background: #333; }
+.editor .delete { border-color: #b00020; color: #b00020; }
 .view-bar { padding: 18px clamp(24px, 3vw, 48px) 0; }
 
 .editor fieldset { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }

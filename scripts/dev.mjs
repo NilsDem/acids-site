@@ -2,7 +2,7 @@
 // lets the editor read and write the files in content/. Never part of the published site.
 
 import { createReadStream, watch } from "node:fs";
-import { access, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { extname, join, sep } from "node:path";
@@ -92,6 +92,9 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
     const order = parseFrontmatter(source)[0][`${section}_order`];
     return { source, order };
   }
+
+  const writeOrder = (section, site, order) =>
+    writeFile(join(contentDir, "site.md"), site.replace(new RegExp(`^${section}_order:.*$`, "m"), `${section}_order: [${order.join(", ")}]`));
 
   function toForm(section, source) {
     const [data, body] = parseFrontmatter(source);
@@ -238,11 +241,24 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
       const next = order.filter((item) => item !== slug);
       next.splice(Math.max(0, Number(values.position) - 1), 0, slug);
       if (!same(next, order)) {
-        await writeFile(join(contentDir, "site.md"), site.replace(new RegExp(`^${section}_order:.*$`, "m"), `${section}_order: [${next.join(", ")}]`));
+        await writeOrder(section, site, next);
       }
     }
     await rebuild();
     return readEntry(section, slug);
+  }
+
+  async function deleteEntry({ section, slug, base, force }) {
+    const path = entryPath(section, String(slug));
+    const source = await readFile(path, "utf8").catch(() => { throw fail(404, "This entry has no file."); });
+    if (!force && hash(source) !== base) throw fail(409, "This file was changed outside the editor.");
+    await unlink(path);
+    if (FIELDS[section].includes("position")) {
+      const { source: site, order = [] } = await readOrder(section);
+      if (order.includes(slug)) await writeOrder(section, site, order.filter((item) => item !== slug));
+    }
+    await rebuild();
+    return { deleted: true };
   }
 
   /* ---------- Server ---------- */
@@ -262,9 +278,10 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
     let result;
     if (request.method === "GET") {
       result = await readEntry(url.searchParams.get("section"), url.searchParams.get("slug") || null);
-    } else if (request.method === "POST" && request.headers["content-type"] === "application/json"
+    } else if (["POST", "DELETE"].includes(request.method) && request.headers["content-type"] === "application/json"
       && request.headers.origin === `http://${request.headers.host}`) {
-      result = await saveEntry(await readBody(request));
+      const body = await readBody(request);
+      result = await (request.method === "DELETE" ? deleteEntry : saveEntry)(body);
     } else {
       throw fail(403, "Not allowed.");
     }

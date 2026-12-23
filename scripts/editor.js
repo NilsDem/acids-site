@@ -14,6 +14,11 @@
     videos: "YouTube addresses, or the path of an .mp4.",
     links: "Name, then address.",
   };
+  // Papers use the same fields under other names.
+  const RESEARCH_LABELS = { composer: "Authors", place: "Published in" };
+  const RESEARCH_HINTS = { summary: "Shown in the list. Left empty, where it was published is shown." };
+  const labelOf = (name) => (state.section === "research" && RESEARCH_LABELS[name]) || LABELS[name];
+  const hintOf = (name) => (state.section === "research" && RESEARCH_HINTS[name]) || HINTS[name];
 
   const toggle = document.querySelector(".edit-toggle button");
   const unsaved = new Map(); // entries with changes, kept while you look at others
@@ -104,7 +109,8 @@
         el("button", { type: "submit", className: "primary", title: "Cmd + S" }, "Save"),
         el("button", { type: "button", onclick: () => save({ view: true }) }, "Save and view"),
         state.slug ? null : el("button", { type: "button", onclick: discard }, "Cancel"),
-        el("output", { ariaLive: "polite" }, state.dirty ? "Not saved yet" : state.slug ? "" : "New entry")),
+        el("output", { ariaLive: "polite" }, state.dirty ? "Not saved yet" : state.slug ? "" : "New entry"),
+        state.slug ? el("button", { type: "button", className: "delete", onclick: () => remove() }, "Delete") : null),
       fields());
     if (old) old.replaceWith(form);
     else detail().insertBefore(form, detail().querySelector("article"));
@@ -147,12 +153,12 @@
     if (name === "images" || name === "logo") return pictures(name);
     const long = name === "body" || name === "summary";
     const id = `edit-${name}`;
-    return el("fieldset", {}, el("label", { htmlFor: id }, LABELS[name]),
+    return el("fieldset", {}, el("label", { htmlFor: id }, labelOf(name)),
       el(long ? "textarea" : "input", { id, "data-id": name, value: values[name], oninput: (event) => { values[name] = event.target.value; changed(); } }),
       hint(name));
   }
 
-  const hint = (name) => (HINTS[name] ? el("small", {}, HINTS[name]) : null);
+  const hint = (name) => (hintOf(name) ? el("small", {}, hintOf(name)) : null);
 
   function input(placeholder, value, set, className = "") {
     return el("input", { placeholder, value, className, ariaLabel: placeholder, oninput: (event) => { set(event.target.value); changed(); } });
@@ -323,6 +329,41 @@
     }
   }
 
+  // Deletes the file of the entry in the form, then shows the section without it.
+  async function remove({ force = false } = {}) {
+    const removing = state;
+    if (!removing || removing.saving) return;
+    const { section, slug, base, values } = removing;
+    if (!force && !confirm(`Delete "${values.title}"? This removes its file from content/${section}/.`)) return;
+    removing.saving = true;
+    say("Deleting…");
+    try {
+      await request("/api/entry", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ section, slug, base, force }),
+      });
+      unsaved.delete(keyOf(removing));
+      if (state !== removing) { // another entry was opened meanwhile: only take this one off the list
+        document.querySelector(`.entry[href="/${section}/${slug}.html"]`)?.closest("li").remove();
+        return;
+      }
+      close();
+      history.replaceState(null, "", `/${section}/`);
+      await refresh(`/${section}/`);
+    } catch (error) {
+      if (state !== removing) return;
+      say(error.message, true);
+      if (error.status === 409) {
+        document.querySelector(".editor-bar output").append(" ",
+          el("button", { type: "button", onclick: discard }, "Load that version"), " ",
+          el("button", { type: "button", onclick: () => remove({ force: true }) }, "Delete anyway"));
+      }
+    } finally {
+      removing.saving = false;
+    }
+  }
+
   // Brings in the rebuilt list and entry without touching the form.
   async function refresh(path) {
     const response = await fetch(path);
@@ -332,10 +373,10 @@
     const button = list.querySelector(".new-entry");
     update(() => {
       document.title = page.title;
-      main.dataset.selected = "true";
+      main.dataset.selected = page.querySelector("main").dataset.selected;
       list.replaceChildren(...[button].filter(Boolean), ...page.querySelector(".list").children);
       main.querySelector(".detail article")?.remove();
-      main.querySelector(".detail").append(page.querySelector(".detail article"));
+      main.querySelector(".detail").append(...page.querySelectorAll(".detail article"));
     });
   }
 
