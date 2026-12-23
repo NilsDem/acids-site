@@ -4,7 +4,7 @@ Static website generated from Markdown content.
 
 ## Edit content
 
-- Home text, social links, menu position (`menu: side` or `menu: top`) and whether the background scrolls with the text (`background_scroll`), separation lines (`line: black`, `single`, `double` or `drawn`) and the speed of the background change (`fade_ms`) and how much lighter the background squares are (`lighten_percent`), and the font of the artist names (`artist_font: text` or `mono`): `content/site.md`
+- Home text, social links, menu position (`menu: side` or `menu: top`) and whether the background scrolls with the text (`background_scroll`), separation lines (`line: black`, `single`, `double` or `drawn`) and the speed of the background change (`fade_ms`) and how much lighter the background squares are (`lighten_percent`), and the font of the artist names (`artist_font: text` or `mono`) and their place (`artist_position: inline` or `below`): `content/site.md`
 - News: `content/news/*.md`
 - Works: `content/works/*.md`
 - Technologies: `content/tech/*.md`
