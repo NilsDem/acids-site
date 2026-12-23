@@ -13,7 +13,6 @@ const GRIDS = [
 const TILES = GRIDS.flatMap(([xs, ys]) => ys.slice(1).flatMap((bottom, row) => xs.slice(1).map((right, col) => (
   [xs[col], ys[row], right - xs[col], bottom - ys[row]]
 ))));
-const FADE_MS = 900;
 const SQUARE = 165; // approximate size in px; adjusted so a whole number fits in the list
 
 const settings = document.documentElement.dataset;
@@ -74,6 +73,24 @@ function draw(canvas) {
   }
 }
 
+function drawnLine(name, parts) {
+  const vertical = parts[0][3] > parts[0][2];
+  const canvas = document.createElement("canvas");
+  canvas.width = vertical ? 2 : parts[0][2];
+  canvas.height = vertical ? parts.reduce((sum, part) => sum + part[3], 0) : 2;
+  const context = canvas.getContext("2d");
+  // Drawn twice, so a line this thin reads about as dark as the plain grey one.
+  for (const blend of ["source-over", "multiply"]) {
+    context.globalCompositeOperation = blend;
+    let y = 0;
+    for (const [sx, sy, width, height] of parts) {
+      context.drawImage(image, sx, sy, width, height, 0, y, width, height);
+      y += height;
+    }
+  }
+  document.documentElement.style.setProperty(`--drawn-${name}`, `url(${canvas.toDataURL()})`);
+}
+
 function randomOrder() {
   const order = TILES.map((_tile, index) => index);
   for (let i = order.length - 1; i > 0; i -= 1) {
@@ -100,12 +117,19 @@ function shuffle(change = () => {}) {
   next.order = randomOrder();
   draw(next);
   squares.append(next);
-  const fade = next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: "ease-in-out" });
+  const fade = next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Number(settings.fade), easing: "ease-in-out" });
   fade.onfinish = () => old.forEach((canvas) => canvas.remove());
 }
 
 mount();
-image.onload = () => shuffle();
+image.onload = () => {
+  // Strips of the image's own grid lines, for the "drawn" double lines.
+  drawnLine("v1", [[1517, 1501, 2, 1493], [1517, 2997, 2, 1537]]);
+  drawnLine("v2", [[1216, 2997, 2, 1537], [1218, 1501, 2, 1493]]);
+  drawnLine("h1", [[12, 3919, 3000, 2]]);
+  drawnLine("h2", [[24, 2099, 2986, 2]]);
+  shuffle();
+};
 image.src = "/assets/images/background-bright.png";
 
 /* ---------- Pages: swapped in place, so the squares can fade and the list keeps its scroll ---------- */
@@ -176,7 +200,7 @@ document.addEventListener("click", (event) => {
 addEventListener("popstate", () => show(location.href));
 document.querySelector(".entry[aria-current]")?.scrollIntoView({ block: "nearest" });
 
-/* ---------- Local preview only: switches for the menu position and background scrolling ---------- */
+/* ---------- Local preview only: switches for the menu, lines, scrolling and fade ---------- */
 
 const buttons = document.querySelectorAll("[data-set]");
 function markButtons() {
@@ -194,3 +218,17 @@ for (const button of buttons) {
   });
 }
 markButtons();
+
+const slider = document.querySelector("[data-fade-slider]");
+if (slider) {
+  const label = slider.parentElement.querySelector("output");
+  const showFade = () => { label.textContent = `${settings.fade} ms`; };
+  slider.value = settings.fade;
+  slider.addEventListener("input", () => {
+    settings.fade = slider.value;
+    localStorage.setItem("fade", slider.value);
+    showFade();
+  });
+  slider.addEventListener("change", () => shuffle()); // show the new speed on release
+  showFade();
+}

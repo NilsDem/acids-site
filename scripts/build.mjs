@@ -7,7 +7,7 @@ const contentDir = join(root, "content");
 const distDir = join(root, "dist");
 
 const args = new Set(process.argv.slice(2));
-// The local preview (npm run dev) adds switches for the menu position and background scrolling.
+// The local preview (npm run dev) adds switches for the menu, lines, scrolling and fade.
 const preview = args.has("--watch");
 
 function escapeHtml(value = "") {
@@ -337,26 +337,30 @@ function sectionPage(section, sections, site, entry) {
 function pageShell({ title, description, body, sections, site, current = "" }) {
   const menu = site.menu === "top" ? "top" : "side";
   const scroll = site.background_scroll === false ? "off" : "on";
+  const lines = site.lines === "solid" ? "solid" : "drawn";
+  const fade = Number(site.fade_ms ?? 150);
   return `<!doctype html>
-<html lang="en" data-menu="${menu}" data-scroll="${scroll}">
+<html lang="en" data-menu="${menu}" data-scroll="${scroll}" data-lines="${lines}" data-fade="${fade}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description || "ACIDS")}" />
   <link rel="stylesheet" href="/styles.css">
-  ${preview ? `<script>for (const key of ["menu", "scroll"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
+  ${preview ? `<script>for (const key of ["menu", "scroll", "lines", "fade"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
   <script src="/site.js" defer></script>
 </head>
 <body>
   <header class="menu">
-    <a class="brand" href="/"><img src="/assets/logo/acids-logo-transparent.png" alt=""><span>ACIDS</span></a>
+    <a class="brand" href="/"><img src="/assets/logo/acids-logo-transparent.png" alt="ACIDS"></a>
     <nav aria-label="Main navigation">
       ${sections.map(({ id, label }) => `<a href="/${id}/"${id === current ? ' aria-current="page"' : ""}>${label}</a>`).join("\n      ")}
     </nav>
     ${preview ? `<div class="menu-switch" role="group" aria-label="Preview options">
-      <button type="button" data-set="menu" data-value="side">Side</button><button type="button" data-set="menu" data-value="top">Top</button>
-      <button type="button" data-set="scroll" data-value="on" title="Background scrolls with the text">Scroll</button>
+      <div><button type="button" data-set="menu" data-value="side">Side</button><button type="button" data-set="menu" data-value="top">Top</button></div>
+      <div><button type="button" data-set="lines" data-value="solid">Solid</button><button type="button" data-set="lines" data-value="drawn">Drawn</button></div>
+      <div><button type="button" data-set="scroll" data-value="on" title="Background scrolls with the text">Scroll</button></div>
+      <label>Fade <output></output><input type="range" data-fade-slider min="0" max="1000" step="10"></label>
     </div>` : ""}
   </header>
   ${body}
@@ -543,10 +547,20 @@ ${fontFaceCss}
   --pad: 24px;
   --menu-width: 0px;
   --list-width: max(300px, (100vw - var(--menu-width)) * 5 / 13);
+  /* Double lines between menu, list and entry: plain grey, or strips of the
+     squares' own hand-drawn lines (cut out of the image by site.js). */
   --edge: linear-gradient(#dedede, #dedede);
+  --edge-v1: var(--edge); --edge-v2: var(--edge); --edge-h1: var(--edge); --edge-h2: var(--edge);
+  --double-v: var(--edge-v1) right 0 top / 1px auto repeat-y, var(--edge-v2) right 4px top / 1px auto repeat-y, var(--paper);
+  --double-h: var(--edge-h1) left bottom 0 / auto 1px repeat-x, var(--edge-h2) left bottom 4px / auto 1px repeat-x, var(--paper);
   --font-body: "Decalotype", "Avenir Next", "Inter", "Helvetica Neue", Arial, sans-serif;
   --font-display: "Oswald", "Avenir Next Condensed", "DIN Condensed", "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+[data-lines="drawn"] {
+  --edge-v1: var(--drawn-v1, var(--edge)); --edge-v2: var(--drawn-v2, var(--edge));
+  --edge-h1: var(--drawn-h1, var(--edge)); --edge-h2: var(--drawn-h2, var(--edge));
 }
 
 * { box-sizing: border-box; }
@@ -566,10 +580,11 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18e
 a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* Background squares, drawn by site.js behind the entry (or the home text).
-   They start at the menu, so that a grid line falls on the list / entry edge. */
+   They start at the menu, so that a grid line falls on the list / entry
+   edge; the 2px tuck that line under the double line. */
 .detail, .home { position: relative; isolation: isolate; overflow-y: auto; }
 .squares { --shift: 0px; z-index: -1; height: var(--height); width: calc(100% - var(--shift)); margin-left: var(--shift); overflow: hidden; pointer-events: none; }
-.detail .squares { --shift: calc(-1 * var(--list-width)); }
+.detail .squares { --shift: calc(-1 * var(--list-width) - 2px); }
 .home .squares { --shift: -2px; }
 .squares canvas { position: absolute; top: 0; left: 0; }
 [data-scroll="on"] .squares { position: absolute; top: 0; left: 0; }
@@ -579,30 +594,29 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 [data-menu="side"] { --menu-width: 116px; }
 [data-menu="side"] body { grid-template: minmax(0, 1fr) / var(--menu-width) minmax(0, 1fr); }
 [data-menu="top"] body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
-/* Double grey lines, in the style of the squares */
-.menu { display: flex; background: var(--edge) left bottom 0 / 100% 1px no-repeat, var(--edge) left bottom 4px / 100% 1px no-repeat, var(--paper); }
-[data-menu="side"] .menu { flex-direction: column; gap: 36px; padding: var(--pad) 18px; overflow-y: auto; background: var(--edge) right 0 top / 1px 100% no-repeat, var(--edge) right 4px top / 1px 100% no-repeat, var(--paper); }
+.menu { display: flex; background: var(--double-h); }
+[data-menu="side"] .menu { flex-direction: column; gap: 36px; padding: var(--pad) 18px; overflow-y: auto; background: var(--double-v); }
 [data-menu="top"] .menu { align-items: center; gap: 40px; padding: 14px var(--pad); }
-.brand { display: flex; align-items: center; gap: 12px; font: 400 26px/1 var(--font-display); letter-spacing: 0.08em; text-decoration: none; }
 .brand img { display: block; height: 26px; }
-[data-menu="side"] .brand { flex-direction: column; align-items: flex-start; gap: 10px; }
 .menu nav { display: flex; font: 400 18px/1.2 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; }
 [data-menu="side"] .menu nav { flex-direction: column; align-items: flex-start; gap: 12px; }
 [data-menu="top"] .menu nav { gap: 26px; }
 .menu nav a { padding-bottom: 2px; text-decoration: none; border-bottom: 1px solid transparent; }
 .menu nav a:hover, .menu nav a[aria-current] { border-bottom-color: var(--ink); }
-.menu-switch { display: flex; flex-wrap: wrap; gap: 8px 0; }
-[data-menu="side"] .menu-switch { margin-top: auto; }
-[data-menu="top"] .menu-switch { margin-left: auto; }
-.menu-switch button { padding: 6px 7px; border: var(--rule); background: var(--paper); color: var(--ink); font: 600 11px/1 var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
-.menu-switch [data-value="top"] { margin-left: -1px; }
-[data-menu="top"] .menu-switch [data-set="scroll"] { margin-left: 8px; }
+.menu-switch { display: flex; gap: 8px; font: 600 10px/1 var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; }
+[data-menu="side"] .menu-switch { flex-direction: column; margin: auto -10px 0 0; }
+[data-menu="top"] .menu-switch { align-items: center; margin-left: auto; }
+.menu-switch div { display: flex; }
+.menu-switch button { padding: 6px 5px; border: var(--rule); background: var(--paper); color: var(--ink); font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.menu-switch button + button { margin-left: -1px; }
 .menu-switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.menu-switch label { width: 80px; }
+.menu-switch output { text-transform: none; }
+.menu-switch input { display: block; width: 100%; height: 12px; margin: 4px 0 0; accent-color: var(--ink); }
 
 /* List on the left, selected entry on the right, over the background */
 .split { display: grid; grid-template: minmax(0, 1fr) / var(--list-width) minmax(0, 1fr); min-height: 0; }
-/* The grey line doubles the squares' own edge, which is just right of it. */
-.list { overflow-y: auto; background: var(--edge) right 3px top / 1px 100% no-repeat var(--paper); }
+.list { overflow-y: auto; background: var(--double-v); }
 .list ul { padding: var(--pad); list-style: none; }
 .list li + li { margin-top: 30px; }
 .list h2 { font-size: 23px; }
@@ -635,13 +649,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 @media (max-width: 860px) {
   :root { --pad: 18px; }
   body, [data-menu] body { display: grid; grid-template: auto 1fr / minmax(0, 1fr); height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
-  [data-menu] .menu { flex-direction: column; align-items: stretch; gap: 14px; padding: 14px var(--pad); background: var(--edge) left bottom 0 / 100% 1px no-repeat, var(--edge) left bottom 4px / 100% 1px no-repeat, var(--paper); }
+  [data-menu] .menu { flex-direction: column; align-items: stretch; gap: 14px; padding: 14px var(--pad) 18px; background: var(--double-h); }
   [data-menu] .menu nav { flex-direction: row; flex-wrap: wrap; gap: 8px 14px; font-size: 16px; }
-  [data-menu] .brand { flex-direction: row; align-items: center; gap: 12px; }
+  .brand { align-self: flex-start; }
   .menu-switch { display: none; }
   .split { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
   .detail, .home { overflow: clip; }
-  .detail .squares { --shift: 0px; }
+  .detail .squares { --shift: -2px; }
   [data-selected="true"] .list, [data-selected="false"] .detail { display: none; }
   .list { background: var(--paper); }
   .detail article { padding: var(--pad) var(--pad) 48px; }
