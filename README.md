@@ -13,7 +13,7 @@ Static website generated from Markdown content.
 - Technologies: `content/tech/*.md`
 - Team members: `content/team/*.md`
 
-Each section page lists its entries on the left: title, `composer` with the `date`, and one-sentence `summary` (or `role` for the team). Technologies also show their `type` as a `[tag]`. Clicking an entry opens it on the right.
+Each section page lists its entries on the left: title, `composer` with the `date`, and one-sentence `summary` (just names for the team). Technologies also show their `type` as a `[tag]`. Clicking an entry opens it on the right.
 
 Each content file uses frontmatter for structured fields such as `composer`, `date`, `location`, `place`, `files`, `media`, `type` and `technologies`.
 
