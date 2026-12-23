@@ -9,6 +9,8 @@ const distDir = join(root, "dist");
 const args = new Set(process.argv.slice(2));
 // The local preview (npm run dev) adds switches for the menu, lines, scrolling and fade.
 const preview = args.has("--watch");
+// Added to the style and script links, so browsers never reuse an old copy.
+const version = Date.now().toString(36);
 
 function escapeHtml(value = "") {
   return String(value)
@@ -338,16 +340,17 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
   const scroll = site.background_scroll === false ? "off" : "on";
   const line = LINES.includes(site.line) ? site.line : "single";
   const fade = Number(site.fade_ms ?? 150);
+  const morph = Number(site.morph_ms ?? 3000);
   return `<!doctype html>
-<html lang="en" data-menu="${menu}" data-scroll="${scroll}" data-line="${line}" data-fade="${fade}">
+<html lang="en" data-menu="${menu}" data-scroll="${scroll}" data-line="${line}" data-fade="${fade}" data-morph="${morph}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description || "ACIDS")}" />
-  <link rel="stylesheet" href="/styles.css">
-  ${preview ? `<script>for (const key of ["menu", "scroll", "line", "fade"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
-  <script src="/site.js" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=${version}">
+  ${preview ? `<script>for (const key of ["menu", "scroll", "line", "fade", "morph"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
+  <script src="/site.js?v=${version}" defer></script>
 </head>
 <body>
   <header class="menu">
@@ -359,7 +362,8 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
       <div><button type="button" data-set="menu" data-value="side">Side</button><button type="button" data-set="menu" data-value="top">Top</button></div>
       <div class="line-options">${LINES.map((line) => `<button type="button" data-set="line" data-value="${line}">${line}</button>`).join("")}</div>
       <div><button type="button" data-set="scroll" data-value="on" title="Background scrolls with the text">Scroll</button></div>
-      <label>Fade <output></output><input type="range" data-fade-slider min="0" max="1000" step="10"></label>
+      <label>Fade <output></output><input type="range" data-slider="fade" min="0" max="1000" step="10"></label>
+      <label>Morph <output></output><input type="range" data-slider="morph" min="500" max="10000" step="500"></label>
     </div>` : ""}
   </header>
   ${body}

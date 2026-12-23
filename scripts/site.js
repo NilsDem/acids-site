@@ -70,22 +70,29 @@ function tileAt(canvas, index) {
   return canvas.morphed.get(index) ?? canvas.order[index % TILES.length];
 }
 
-function drawTile(canvas, index, tile, opacity = 1) {
+function drawTile(canvas, index, tile, opacity = 1, blend = "source-over") {
   const { cell, ratio } = layout;
   const edge = (position) => Math.round(position * cell * ratio);
   const column = index % canvas.columns;
   const row = Math.floor(index / canvas.columns);
   const x = edge(column);
   const y = edge(row - 0.5);
+  const [sx, sy, width, height] = TILES[tile];
   const context = canvas.getContext("2d");
   context.globalAlpha = opacity;
-  context.drawImage(image, ...TILES[tile], x, y, edge(column + 1) - x, edge(row + 0.5) - y);
+  context.globalCompositeOperation = blend;
+  if (blend === "source-over") {
+    context.drawImage(image, sx, sy, width, height, x, y, edge(column + 1) - x, edge(row + 0.5) - y);
+  } else { // darken the pattern only, not the grid lines around it
+    context.drawImage(image, sx + 6, sy + 6, width - 12, height - 12, x + 3 * ratio, y + 3 * ratio, edge(column + 1) - x - 6 * ratio, edge(row + 0.5) - y - 6 * ratio);
+  }
   context.globalAlpha = 1;
+  context.globalCompositeOperation = "source-over";
 }
 
-// Main page only: now and then a random square slowly turns into another one.
-const MORPH_MS = 6000; // how long one square takes
-const MORPH_EVERY_MS = 800; // how often a new one starts
+// Main page only: random squares slowly turn into other ones, darkening on the
+// way so that the movement shows. "morph_ms" is how long one square takes.
+const MORPH_SHARE = 0.25; // part of the squares changing at any time
 let blank = []; // nearly empty tiles
 let inked = []; // tiles with a visible pattern
 
@@ -111,14 +118,21 @@ function morph(canvas) {
       const index = Math.floor(Math.random() * canvas.columns * canvas.rows);
       const from = tileAt(canvas, index);
       // Empty squares fill in and most filled ones empty out, so the page keeps its balance.
-      const to = pick(blank.includes(from) || Math.random() < 0.3 ? inked : blank);
-      if (!active.has(index) && to !== from) active.set(index, { from, to, start: now });
-      nextStart = now + MORPH_EVERY_MS * (0.5 + Math.random());
+      const to = pick(blank.includes(from) || Math.random() < 0.6 ? inked : blank);
+      if (!active.has(index) && to !== from) active.set(index, { from, to, start: now, duration: Number(settings.morph) });
+      const interval = Number(settings.morph) / (canvas.columns * canvas.rows * MORPH_SHARE);
+      nextStart = now + interval * (0.5 + Math.random());
     }
-    for (const [index, { from, to, start }] of active) {
-      const time = Math.min(1, (now - start) / MORPH_MS);
+    for (const [index, { from, to, start, duration }] of active) {
+      const time = Math.min(1, (now - start) / duration);
       drawTile(canvas, index, from);
-      drawTile(canvas, index, to, time * time * (3 - 2 * time));
+      const mix = time * time * (3 - 2 * time);
+      const dark = Math.sin(Math.PI * time);
+      drawTile(canvas, index, to, mix);
+      for (let pass = 0; pass < 2 && time < 1; pass += 1) {
+        drawTile(canvas, index, from, dark * (1 - mix), "multiply");
+        drawTile(canvas, index, to, dark * mix, "multiply");
+      }
       if (time === 1) {
         canvas.morphed.set(index, to);
         active.delete(index);
@@ -273,7 +287,7 @@ document.addEventListener("click", (event) => {
 addEventListener("popstate", () => show(location.href));
 document.querySelector(".entry[aria-current]")?.scrollIntoView({ block: "nearest" });
 
-/* ---------- Local preview only: switches for the menu, lines, scrolling and fade ---------- */
+/* ---------- Local preview only: switches for the menu, lines, scrolling and speeds ---------- */
 
 const buttons = document.querySelectorAll("[data-set]");
 function markButtons() {
@@ -292,15 +306,15 @@ for (const button of buttons) {
 }
 markButtons();
 
-const slider = document.querySelector("[data-fade-slider]");
-if (slider) {
+for (const slider of document.querySelectorAll("[data-slider]")) {
+  const key = slider.dataset.slider;
   const label = slider.parentElement.querySelector("output");
-  const showFade = () => { label.textContent = `${settings.fade} ms`; };
-  slider.value = settings.fade;
+  const showValue = () => { label.textContent = key === "morph" ? `${settings[key] / 1000} s` : `${settings[key]} ms`; };
+  slider.value = settings[key];
   slider.addEventListener("input", () => {
-    settings.fade = slider.value;
-    localStorage.setItem("fade", slider.value);
-    showFade();
+    settings[key] = slider.value;
+    localStorage.setItem(key, slider.value);
+    showValue();
   });
-  showFade();
+  showValue();
 }
