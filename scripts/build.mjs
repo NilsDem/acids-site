@@ -639,7 +639,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .credit { margin-top: 3px; font-size: 16px; line-height: 1.35; }
 .credit + .summary { margin-top: 2px; }
 /* Typewriter variant; the indent brings its letters in line with the title. */
-[data-credit="mono"] .credit { margin-top: 4px; color: var(--muted); font: 400 12.5px/1.4 var(--font-mono); text-indent: 0.6px; }
+[data-credit="mono"] .credit { margin-top: 4px; color: var(--muted); font: 400 14px/1.3 var(--font-mono); text-indent: 0.5px; }
 [data-credit="mono"] .credit + .summary { margin-top: 4px; }
 .entry { text-decoration: none; }
 .entry:hover, .entry[aria-current] { text-decoration: underline; }
