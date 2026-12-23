@@ -275,7 +275,7 @@ function listItem(entry, selected) {
   const summary = summaryOf(entry);
   return `<li>
         <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${tag(entry) && `&nbsp;${tag(entry)}`}</h2>
-        ${entry.composer ? `<p class="tag credit">${escapeHtml(entry.composer)}</p>` : ""}
+        ${entry.composer ? `<p class="credit">${escapeHtml(entry.composer)}</p>` : ""}
         ${summary ? `<p class="summary">${escapeHtml(summary)}</p>` : ""}
       </li>`;
 }
@@ -341,16 +341,17 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
   const scroll = site.background_scroll === false ? "off" : "on";
   const line = LINES.includes(site.line) ? site.line : "single";
   const fade = Number(site.fade_ms ?? 150);
+  const credit = site.artist_font === "mono" ? "mono" : "text";
   const lighten = Number(site.lighten_percent ?? 60);
   return `<!doctype html>
-<html lang="en" data-menu="${menu}" data-scroll="${scroll}" data-line="${line}" data-fade="${fade}" data-lighten="${lighten}">
+<html lang="en" data-menu="${menu}" data-scroll="${scroll}" data-line="${line}" data-fade="${fade}" data-lighten="${lighten}" data-credit="${credit}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description || "ACIDS")}" />
   <link rel="stylesheet" href="/styles.css?v=${version}">
-  ${preview ? `<script>for (const key of ["menu", "scroll", "line", "fade", "lighten"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
+  ${preview ? `<script>for (const key of ["menu", "scroll", "line", "fade", "lighten", "credit"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
   <script src="/site.js?v=${version}" defer></script>
 </head>
 <body>
@@ -362,6 +363,7 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
     ${preview ? `<div class="menu-switch" role="group" aria-label="Preview options">
       <div><button type="button" data-set="menu" data-value="side">Side</button><button type="button" data-set="menu" data-value="top">Top</button></div>
       <div class="line-options">${LINES.map((line) => `<button type="button" data-set="line" data-value="${line}">${line}</button>`).join("")}</div>
+      <div title="Font of the artist names"><button type="button" data-set="credit" data-value="text">Text</button><button type="button" data-set="credit" data-value="mono">Mono</button></div>
       <div><button type="button" data-set="scroll" data-value="on" title="Background scrolls with the text">Scroll</button></div>
       <label>Fade <output></output><input type="range" data-slider="fade" data-unit=" ms" min="0" max="1000" step="10"></label>
       <label title="How much lighter the squares are">Light <output></output><input type="range" data-slider="lighten" data-unit="%" min="0" max="100" step="5"></label>
@@ -633,11 +635,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .list ul { padding: var(--pad); list-style: none; }
 .list li + li { margin-top: 36px; }
 .list h2 { font-size: 23px; }
-.list .credit { margin-top: 3px; color: var(--muted); white-space: normal; }
+.summary { margin-top: 3px; color: var(--muted); line-height: 1.35; }
+.credit { margin-top: 3px; font-size: 16px; line-height: 1.35; }
+.credit + .summary { margin-top: 6px; }
+/* Typewriter variant; the indent brings its letters in line with the title. */
+[data-credit="mono"] .credit { margin-top: 4px; color: var(--muted); font: 400 12.5px/1.4 var(--font-mono); text-indent: 0.6px; }
+[data-credit="mono"] .credit + .summary { margin-top: 8px; }
 .entry { text-decoration: none; }
 .entry:hover, .entry[aria-current] { text-decoration: underline; }
 .tag { font: 400 13px/1.4 var(--font-mono); white-space: nowrap; }
-.summary { margin-top: 3px; color: var(--muted); line-height: 1.35; }
 
 .detail article { max-width: 860px; padding: var(--pad) clamp(24px, 3vw, 48px) 64px; }
 .detail h1 { font-size: clamp(34px, 3.6vw, 56px); outline: none; overflow-wrap: break-word; }
