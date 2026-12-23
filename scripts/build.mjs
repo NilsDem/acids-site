@@ -663,7 +663,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 /* List on the left; the right side only appears once an entry is selected */
 .split { display: grid; grid-template: minmax(0, 1fr) / minmax(300px, 5fr) 8fr; min-height: 0; }
 .list { overflow-y: auto; }
-[data-selected="true"] .list { background: var(--paper); border-right: var(--rule); }
+[data-selected="true"] .list { border-right: var(--rule); }
 .list ul { padding: var(--pad); list-style: none; }
 .list li + li { margin-top: 30px; }
 .list h2 { font-size: 23px; }
@@ -674,7 +674,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .summary { margin-top: 3px; color: var(--muted); line-height: 1.35; }
 
 .detail { overflow-y: auto; }
-[data-selected="true"] .detail { background: var(--paper); }
 .detail article { max-width: 860px; padding: var(--pad) clamp(24px, 3vw, 48px) 64px; }
 .detail h1 { font-size: clamp(34px, 3.6vw, 56px); outline: none; overflow-wrap: break-word; }
 .detail header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 20px; }
