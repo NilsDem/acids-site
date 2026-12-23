@@ -595,7 +595,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 [data-menu="side"] body { grid-template: minmax(0, 1fr) / var(--menu-width) minmax(0, 1fr); }
 [data-menu="top"] body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
 .menu { display: flex; background: var(--double-h); }
-[data-menu="side"] .menu { flex-direction: column; gap: 36px; padding: var(--pad) 18px; overflow-y: auto; background: var(--double-v); }
+[data-menu="side"] .menu { flex-direction: column; gap: 18px; padding: var(--pad) 18px; overflow-y: auto; background: var(--double-v); }
 [data-menu="top"] .menu { align-items: center; gap: 40px; padding: 14px var(--pad); }
 .brand img { display: block; height: 26px; }
 .menu nav { display: flex; font: 400 18px/1.2 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; }

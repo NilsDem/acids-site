@@ -1,7 +1,7 @@
 // Runs in the browser. Every page also works as a plain link without this script;
 // it only adds the background squares and swaps pages in place.
 
-/* ---------- Background: squares cut out of one image, reshuffled on every click ---------- */
+/* ---------- Background: squares cut out of one image, with a different arrangement for each section ---------- */
 
 // The image is four grids stitched together. For each: where its columns and rows start.
 const GRIDS = [
@@ -91,22 +91,38 @@ function drawnLine(name, parts) {
   document.documentElement.style.setProperty(`--drawn-${name}`, `url(${canvas.toDataURL()})`);
 }
 
-function randomOrder() {
+// Each section always gets the same arrangement: its name seeds the shuffle.
+function arrangement(section) {
+  let seed = 2166136261;
+  for (const letter of section) seed = Math.imul(seed ^ letter.charCodeAt(0), 16777619);
+  const random = () => { // mulberry32
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
   const order = TILES.map((_tile, index) => index);
   for (let i = order.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [order[i], order[j]] = [order[j], order[i]];
   }
   return order;
 }
 
-// Applies a change to the page, then fades from the old arrangement to a new one.
-function shuffle(change = () => {}) {
+// Applies a change to the page. In a new section the squares fade to its
+// arrangement; within a section they stay the same.
+function update(change = () => {}) {
   const old = [...squares.children];
   const before = old.map((canvas) => canvas.getBoundingClientRect());
   change();
   mount();
   if (!image.naturalWidth) return;
+  const section = document.querySelector("main").dataset.section || "home";
+  const latest = old.at(-1);
+  if (latest?.section === section) {
+    draw(latest); // the page may have a new height
+    return;
+  }
   // The page may have scrolled or moved: keep the old squares where they were on screen.
   old.forEach((canvas, index) => {
     canvas.style.transform = "none";
@@ -114,7 +130,8 @@ function shuffle(change = () => {}) {
     canvas.style.transform = `translate(${before[index].x - now.x}px, ${before[index].y - now.y}px)`;
   });
   const next = document.createElement("canvas");
-  next.order = randomOrder();
+  next.section = section;
+  next.order = arrangement(section);
   draw(next);
   squares.append(next);
   const fade = next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Number(settings.fade), easing: "ease-in-out" });
@@ -128,7 +145,7 @@ image.onload = () => {
   drawnLine("v2", [[1216, 2997, 2, 1537], [1218, 1501, 2, 1493]]);
   drawnLine("h1", [[12, 3919, 3000, 2]]);
   drawnLine("h2", [[24, 2099, 2986, 2]]);
-  shuffle();
+  update();
 };
 image.src = "/assets/images/background-bright.png";
 
@@ -177,7 +194,7 @@ async function show(url) {
     if (!response.ok) throw new Error(response.status);
     const page = new DOMParser().parseFromString(await response.text(), "text/html");
     if (current !== request) return;
-    shuffle(() => swap(page));
+    update(() => swap(page));
     document.querySelector(".detail h1")?.focus({ preventScroll: true });
   } catch (error) {
     console.error(error);
@@ -190,10 +207,7 @@ document.addEventListener("click", (event) => {
   const link = event.target.closest(".menu a, .entry, .back");
   if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  if (samePath(link)) {
-    shuffle();
-    return;
-  }
+  if (samePath(link)) return;
   history.pushState(null, "", link.href);
   show(link.href);
 });
@@ -212,7 +226,7 @@ for (const button of buttons) {
   button.addEventListener("click", () => {
     const { set, value } = button.dataset;
     const next = set === "scroll" && settings.scroll === "on" ? "off" : value;
-    shuffle(() => { settings[set] = next; });
+    update(() => { settings[set] = next; });
     localStorage.setItem(set, next);
     markButtons();
   });
@@ -229,6 +243,5 @@ if (slider) {
     localStorage.setItem("fade", slider.value);
     showFade();
   });
-  slider.addEventListener("change", () => shuffle()); // show the new speed on release
   showFade();
 }
