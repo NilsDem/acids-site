@@ -637,10 +637,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .list h2 { font-size: 23px; }
 .summary { margin-top: 3px; color: var(--muted); line-height: 1.35; }
 .credit { margin-top: 3px; font-size: 16px; line-height: 1.35; }
-.credit + .summary { margin-top: 6px; }
+.credit + .summary { margin-top: 2px; }
 /* Typewriter variant; the indent brings its letters in line with the title. */
 [data-credit="mono"] .credit { margin-top: 4px; color: var(--muted); font: 400 12.5px/1.4 var(--font-mono); text-indent: 0.6px; }
-[data-credit="mono"] .credit + .summary { margin-top: 8px; }
+[data-credit="mono"] .credit + .summary { margin-top: 4px; }
 .entry { text-decoration: none; }
 .entry:hover, .entry[aria-current] { text-decoration: underline; }
 .tag { font: 400 13px/1.4 var(--font-mono); white-space: nowrap; }
