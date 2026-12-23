@@ -335,7 +335,7 @@ const SECTIONS = {
   news: { label: "News" },
   works: { label: "Works" },
   tech: { label: "Tech" },
-  research: { label: "Research", groups: { thesis: "PhD theses", paper: "Papers", conference: "Conferences" }, fallback: "paper" },
+  research: { label: "Research", groups: { paper: "Papers", thesis: "PhD thesis", conference: "Conferences" }, fallback: "paper" },
   resources: { label: "Resources", groups: { education: "Education", media: "Medias", social: "Socials" }, fallback: "education" },
   team: { label: "Team" },
 };
