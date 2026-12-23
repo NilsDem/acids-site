@@ -273,9 +273,10 @@ function tag(entry) {
 
 function listItem(entry, selected) {
   const summary = summaryOf(entry);
-  const date = entry.date ? `<span class="tag date">${escapeHtml(formatDate(entry.date, { short: true }))}</span>` : "";
+  const date = entry.date ? `<p class="tag date">${escapeHtml(formatDate(entry.date, { short: true }))}</p>` : "";
   return `<li>
-        <h2><span><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${tag(entry) && `&nbsp;${tag(entry)}`}</span>${date}</h2>
+        <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${tag(entry) && `&nbsp;${tag(entry)}`}</h2>
+        ${date}
         ${summary ? `<p class="summary">${escapeHtml(summary)}</p>` : ""}
       </li>`;
 }
@@ -632,8 +633,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .list { overflow-y: auto; background: var(--rule-v); }
 .list ul { padding: var(--pad); list-style: none; }
 .list li + li { margin-top: 30px; }
-.list h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 23px; }
-.date { color: var(--muted); }
+.list h2 { font-size: 23px; }
+.date { margin-top: 3px; color: var(--muted); }
 .entry { text-decoration: none; }
 .entry:hover, .entry[aria-current] { text-decoration: underline; }
 .tag { font: 400 13px/1.4 var(--font-mono); white-space: nowrap; }
