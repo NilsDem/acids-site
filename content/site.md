@@ -3,7 +3,7 @@ title: ACIDS
 tagline: ACIDS
 menu: side
 background_scroll: true
-lines: drawn
+line: single
 fade_ms: 150
 summary: Born within the labs of IRCAM, the ACIDS collective brings together researchers and musicians dedicated to crafting machine-learning tools in service of artistic creation.
 links:

@@ -140,7 +140,7 @@ function update(change = () => {}) {
 
 mount();
 image.onload = () => {
-  // Strips of the image's own grid lines, for the "drawn" double lines.
+  // Strips of the image's own grid lines, for the "drawn" separation lines.
   drawnLine("v1", [[1517, 1501, 2, 1493], [1517, 2997, 2, 1537]]);
   drawnLine("v2", [[1216, 2997, 2, 1537], [1218, 1501, 2, 1493]]);
   drawnLine("h1", [[12, 3919, 3000, 2]]);

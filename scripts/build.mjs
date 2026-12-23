@@ -330,20 +330,23 @@ function sectionPage(section, sections, site, entry) {
   });
 }
 
+// Separation lines: one black, one grey, two grey, or two cut from the squares' own lines.
+const LINES = ["black", "single", "double", "drawn"];
+
 function pageShell({ title, description, body, sections, site, current = "" }) {
   const menu = site.menu === "top" ? "top" : "side";
   const scroll = site.background_scroll === false ? "off" : "on";
-  const lines = site.lines === "solid" ? "solid" : "drawn";
+  const line = LINES.includes(site.line) ? site.line : "single";
   const fade = Number(site.fade_ms ?? 150);
   return `<!doctype html>
-<html lang="en" data-menu="${menu}" data-scroll="${scroll}" data-lines="${lines}" data-fade="${fade}">
+<html lang="en" data-menu="${menu}" data-scroll="${scroll}" data-line="${line}" data-fade="${fade}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description || "ACIDS")}" />
   <link rel="stylesheet" href="/styles.css">
-  ${preview ? `<script>for (const key of ["menu", "scroll", "lines", "fade"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
+  ${preview ? `<script>for (const key of ["menu", "scroll", "line", "fade"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
   <script src="/site.js" defer></script>
 </head>
 <body>
@@ -354,7 +357,7 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
     </nav>
     ${preview ? `<div class="menu-switch" role="group" aria-label="Preview options">
       <div><button type="button" data-set="menu" data-value="side">Side</button><button type="button" data-set="menu" data-value="top">Top</button></div>
-      <div><button type="button" data-set="lines" data-value="solid">Solid</button><button type="button" data-set="lines" data-value="drawn">Drawn</button></div>
+      <div class="line-options">${LINES.map((line) => `<button type="button" data-set="line" data-value="${line}">${line}</button>`).join("")}</div>
       <div><button type="button" data-set="scroll" data-value="on" title="Background scrolls with the text">Scroll</button></div>
       <label>Fade <output></output><input type="range" data-fade-slider min="0" max="1000" step="10"></label>
     </div>` : ""}
@@ -543,18 +546,20 @@ ${fontFaceCss}
   --pad: 24px;
   --menu-width: 0px;
   --list-width: max(300px, (100vw - var(--menu-width)) * 5 / 13);
-  /* Double lines between menu, list and entry: plain grey, or strips of the
-     squares' own hand-drawn lines (cut out of the image by site.js). */
+  /* Lines between menu, list and entry: up to two, 3px apart. */
   --edge: linear-gradient(#dedede, #dedede);
   --edge-v1: var(--edge); --edge-v2: var(--edge); --edge-h1: var(--edge); --edge-h2: var(--edge);
-  --double-v: var(--edge-v1) right 0 top / 1px auto repeat-y, var(--edge-v2) right 4px top / 1px auto repeat-y, var(--paper);
-  --double-h: var(--edge-h1) left bottom 0 / auto 1px repeat-x, var(--edge-h2) left bottom 4px / auto 1px repeat-x, var(--paper);
+  --rule-v: var(--edge-v1) right 0 top / 1px auto repeat-y, var(--edge-v2) right 4px top / 1px auto repeat-y, var(--paper);
+  --rule-h: var(--edge-h1) left bottom 0 / auto 1px repeat-x, var(--edge-h2) left bottom 4px / auto 1px repeat-x, var(--paper);
   --font-body: "Decalotype", "Avenir Next", "Inter", "Helvetica Neue", Arial, sans-serif;
   --font-display: "Oswald", "Avenir Next Condensed", "DIN Condensed", "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
-[data-lines="drawn"] {
+[data-line="black"] { --edge: linear-gradient(var(--ink), var(--ink)); }
+[data-line="black"], [data-line="single"] { --edge-v2: linear-gradient(transparent, transparent); --edge-h2: var(--edge-v2); }
+/* Strips of the squares' own hand-drawn lines, cut out of the image by site.js */
+[data-line="drawn"] {
   --edge-v1: var(--drawn-v1, var(--edge)); --edge-v2: var(--drawn-v2, var(--edge));
   --edge-h1: var(--drawn-h1, var(--edge)); --edge-h2: var(--drawn-h2, var(--edge));
 }
@@ -577,7 +582,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 
 /* Background squares, drawn by site.js behind the entry (or the home text).
    They start at the menu, so that a grid line falls on the list / entry
-   edge; the 2px tuck that line under the double line. */
+   edge; the 2px tuck that line under the separation line. */
 .detail, .home { position: relative; isolation: isolate; overflow-y: auto; }
 .squares { --shift: 0px; z-index: -1; height: var(--height); width: calc(100% - var(--shift)); margin-left: var(--shift); overflow: hidden; pointer-events: none; }
 .detail .squares { --shift: calc(-1 * var(--list-width) - 2px); }
@@ -590,8 +595,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 [data-menu="side"] { --menu-width: 116px; }
 [data-menu="side"] body { grid-template: minmax(0, 1fr) / var(--menu-width) minmax(0, 1fr); }
 [data-menu="top"] body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
-.menu { display: flex; background: var(--double-h); }
-[data-menu="side"] .menu { flex-direction: column; gap: 18px; padding: var(--pad) 18px; overflow-y: auto; background: var(--double-v); }
+.menu { display: flex; background: var(--rule-h); }
+[data-menu="side"] .menu { flex-direction: column; gap: 18px; padding: var(--pad) 18px; overflow-y: auto; background: var(--rule-v); }
 [data-menu="top"] .menu { align-items: center; gap: 40px; padding: 14px var(--pad); }
 .brand img { display: block; height: 26px; }
 .menu nav { display: flex; font: 400 18px/1.2 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; }
@@ -605,6 +610,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .menu-switch div { display: flex; }
 .menu-switch button { padding: 6px 5px; border: var(--rule); background: var(--paper); color: var(--ink); font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .menu-switch button + button { margin-left: -1px; }
+.menu-switch .line-options { display: grid; grid-template-columns: auto auto; justify-content: start; }
+.menu-switch .line-options button { margin: 0 0 0 -1px; }
+.menu-switch .line-options button:nth-child(odd) { margin-left: 0; }
+.menu-switch .line-options button:nth-child(n + 3) { margin-top: -1px; }
+[data-menu="side"] .menu-switch .line-options button { padding: 6px 3px; letter-spacing: 0; }
+[data-menu="top"] .menu-switch .line-options { grid-template-columns: repeat(4, auto); }
+[data-menu="top"] .menu-switch .line-options button { margin: 0 0 0 -1px; }
 .menu-switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .menu-switch label { width: 80px; }
 .menu-switch output { text-transform: none; }
@@ -612,7 +624,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 
 /* List on the left, selected entry on the right, over the background */
 .split { display: grid; grid-template: minmax(0, 1fr) / var(--list-width) minmax(0, 1fr); min-height: 0; }
-.list { overflow-y: auto; background: var(--double-v); }
+.list { overflow-y: auto; background: var(--rule-v); }
 .list ul { padding: var(--pad); list-style: none; }
 .list li + li { margin-top: 30px; }
 .list h2 { font-size: 23px; }
@@ -644,7 +656,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 @media (max-width: 860px) {
   :root { --pad: 18px; }
   body, [data-menu] body { display: grid; grid-template: auto 1fr / minmax(0, 1fr); height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
-  [data-menu] .menu { flex-direction: column; align-items: stretch; gap: 14px; padding: 14px var(--pad) 18px; background: var(--double-h); }
+  [data-menu] .menu { flex-direction: column; align-items: stretch; gap: 14px; padding: 14px var(--pad) 18px; background: var(--rule-h); }
   [data-menu] .menu nav { flex-direction: row; flex-wrap: wrap; gap: 8px 14px; font-size: 16px; }
   .brand { align-self: flex-start; }
   .menu-switch { display: none; }
