@@ -23,7 +23,7 @@ const FIELDS = {
   research: ["title", "category", "composer", "date", "place", "location", "summary", "body", "videos", "links", "draft"],
   resources: ["title", "category", "date", "summary", "body", "videos", "links", "draft"],
   news: ["title", "date", "place", "location", "summary", "body", "images", "videos", "links", "draft"],
-  team: ["title", "role", "body", "links", "position", "draft"],
+  team: ["title", "role", "body", "links", "draft"],
 };
 const TEXTS = ["title", "composer", "date", "place", "location", "type", "category", "role", "summary"];
 

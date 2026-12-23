@@ -450,7 +450,10 @@ async function build() {
   const sections = [];
   for (const id of site.sections) {
     const entries = await readEntries(id);
-    // Tech and team follow the order given in site.md; anything not in it comes last.
+    // The team is sorted by last name (what follows the first space).
+    const lastName = ({ title }) => title.slice(title.indexOf(" ") + 1);
+    if (id === "team") entries.sort((a, b) => lastName(a).localeCompare(lastName(b), "fr"));
+    // Tech follows the order given in site.md; anything not in it comes last.
     const order = site[`${id}_order`];
     const rank = ({ slug }) => (order.includes(slug) ? order.indexOf(slug) : order.length);
     if (order) entries.sort((a, b) => rank(a) - rank(b));

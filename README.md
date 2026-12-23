@@ -59,4 +59,4 @@ The preview has an **Edit** button, which is never part of the published site. W
 
 - `images` are shown full width after the text; `logo` (technologies) in the top right corner. They are shrunk and stored in `assets/entries/`, as are `.mp4` videos added there (50 MB at most, not shrunk). Removing one from an entry leaves its file there.
 - `draft: true` keeps an entry off the published site.
-- The order of technologies and team members is `tech_order` and `team_order` in `content/site.md`.
+- The order of technologies is `tech_order` in `content/site.md`. Team members are sorted by last name.
