@@ -52,8 +52,7 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
 
   function fieldLines(key, value) {
     if (value === true) return [`${key}: true`];
-    if (Array.isArray(value)) return [`${key}:`, ...value.map((item) => `  - ${scalar(item)}`)];
-    if (typeof value === "object") return [`${key}:`, ...Object.entries(value).map(([name, item]) => `  ${name}: ${scalar(item)}`)];
+    if (Array.isArray(value)) return [`${key}:`, ...value.map((item) => (Array.isArray(item) ? `  ${item[0]}: ${scalar(item[1])}` : `  - ${scalar(item)}`))];
     return [`${key}: ${scalar(value)}`];
   }
 
@@ -99,7 +98,7 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
   function toForm(section, source) {
     const [data, body] = parseFrontmatter(source);
     const files = Array.isArray(data.files) ? data.files : [];
-    const links = Array.isArray(data.links) ? data.links.map((url) => ["", url]) : Object.entries(data.links || {});
+    const links = Array.isArray(data.links) ? data.links.map((link) => (Array.isArray(link) ? link : ["", link])) : [];
     const form = Object.fromEntries(TEXTS.map((key) => [key, [data[key] ?? ""].flat().join(", ")]));
     const groups = Object.keys(sections[section].groups || {});
     if (groups.length && !groups.includes(form.category)) [form.category] = groups;
@@ -155,7 +154,7 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
   }
 
   function checkLinks(links) {
-    const named = {};
+    const named = [];
     const plain = [];
     for (const { label, url } of links) {
       const name = String(label).trim().replace(/\s+/g, " ");
@@ -166,8 +165,7 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
         continue;
       }
       if (/:|^-/.test(name)) throw fail(400, `The link name "${name}" can't contain ":" or start with "-".`);
-      if (Object.hasOwn(named, name)) throw fail(400, `Two links are named "${name}".`);
-      named[name] = address;
+      named.push([name, address]);
     }
     return { named, plain };
   }

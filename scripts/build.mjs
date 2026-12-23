@@ -119,8 +119,9 @@ function parseFrontmatter(source) {
     }
 
     if (nested && currentKey) {
-      if (!data[currentKey] || Array.isArray(data[currentKey])) data[currentKey] = {};
-      data[currentKey][nested[1].trim()] = parseScalar(nested[2]);
+      // Kept as [name, value] pairs, since a name can be used several times.
+      if (!Array.isArray(data[currentKey])) data[currentKey] = [];
+      data[currentKey].push([nested[1].trim(), parseScalar(nested[2])]);
       continue;
     }
 
@@ -158,7 +159,7 @@ async function readEntries(section) {
 
 // Links under an entry, as [label, address]: the named ones, then any plain address in "files".
 function entryLinks(entry) {
-  const named = Array.isArray(entry.links) ? entry.links.map((href) => [href, href]) : Object.entries(entry.links || {});
+  const named = Array.isArray(entry.links) ? entry.links.map((link) => (Array.isArray(link) ? link : [link, link])) : [];
   const files = Array.isArray(entry.files) ? entry.files : [];
   return [...named, ...files.filter((href) => !isVideo(href)).map((href) => [href, href])].filter(([, href]) => href);
 }
@@ -343,7 +344,7 @@ function list(section, site, selected) {
   const [fallback] = Object.keys(section.groups);
   return Object.entries(section.groups).map(([id, label]) => {
     const content = id === "social"
-      ? Object.entries(site.links || {}).filter(([, href]) => href).map(([name, href]) => `<li><h2><a class="outside" href="${escapeHtml(href)}"${linkAttrs(href)}>${escapeHtml(name)}</a></h2></li>`).join("")
+      ? (site.links || []).filter(([, href]) => href).map(([name, href]) => `<li><h2><a class="outside" href="${escapeHtml(href)}"${linkAttrs(href)}>${escapeHtml(name)}</a></h2></li>`).join("")
       : items(section.entries.filter(({ category }) => (category in section.groups ? category : fallback) === id));
     return content && `<h2 class="group">${label}</h2>\n      <ul${id === "social" ? ' class="socials"' : ""}>${content}</ul>`;
   }).filter(Boolean).join("\n      ");
