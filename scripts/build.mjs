@@ -601,7 +601,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 [data-scroll="off"] .squares { position: sticky; top: 0; margin-bottom: calc(-1 * var(--height)); }
 
 /* Menu: "side" or "top", set by "menu" in content/site.md */
-[data-menu="side"] { --menu-width: 122px; }
+[data-menu="side"] { --menu-width: 138px; }
 [data-menu="side"] body { grid-template: minmax(0, 1fr) / var(--menu-width) minmax(0, 1fr); }
 [data-menu="top"] body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
 .menu { display: flex; background: var(--rule-h); }

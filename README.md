@@ -5,7 +5,7 @@ Static website generated from Markdown content.
 ## Edit content
 
 - Home text, social links, menu position (`menu: side` or `menu: top`) and whether the background scrolls with the text (`background_scroll`), separation lines (`line: black`, `single`, `double` or `drawn`) and the speed of the background change (`fade_ms`) and how much lighter the background squares are (`lighten_percent`), and the font of the artist names (`artist_font: text` or `mono`): `content/site.md`
-- Which sections are shown, and in which order: `sections` in `content/site.md` (news and team are hidden for now)
+- Which sections are shown, and in which order: `sections` in `content/site.md` (news is hidden for now)
 - Research: `content/research/*.md`, with `category: paper` or `conference`
 - Resources: `content/resources/*.md`, with `category: education` or `media`; the socials are the `links` in `content/site.md`
 - News: `content/news/*.md`
