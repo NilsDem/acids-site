@@ -59,18 +59,74 @@ function draw(canvas) {
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
   const context = canvas.getContext("2d");
-  context.imageSmoothingQuality = "high";
-  const edge = (index) => Math.round(index * cell * ratio);
-  const columns = Math.ceil(width / cell);
-  const rows = Math.ceil(height / cell + 0.5);
-  for (let row = 0; row < rows; row += 1) {
-    for (let column = 0; column < columns; column += 1) {
-      const tile = TILES[canvas.order[(row * columns + column) % TILES.length]];
-      const x = edge(column);
-      const y = edge(row - 0.5);
-      context.drawImage(image, ...tile, x, y, edge(column + 1) - x, edge(row + 0.5) - y);
+  context.imageSmoothingQuality = "high"; // resizing the canvas resets it
+  canvas.columns = Math.ceil(width / cell);
+  canvas.rows = Math.ceil(height / cell + 0.5);
+  for (let index = 0; index < canvas.columns * canvas.rows; index += 1) drawTile(canvas, index, tileAt(canvas, index));
+}
+
+// The tile in a position: the section's arrangement, unless it has morphed since.
+function tileAt(canvas, index) {
+  return canvas.morphed.get(index) ?? canvas.order[index % TILES.length];
+}
+
+function drawTile(canvas, index, tile, opacity = 1) {
+  const { cell, ratio } = layout;
+  const edge = (position) => Math.round(position * cell * ratio);
+  const column = index % canvas.columns;
+  const row = Math.floor(index / canvas.columns);
+  const x = edge(column);
+  const y = edge(row - 0.5);
+  const context = canvas.getContext("2d");
+  context.globalAlpha = opacity;
+  context.drawImage(image, ...TILES[tile], x, y, edge(column + 1) - x, edge(row + 0.5) - y);
+  context.globalAlpha = 1;
+}
+
+// Main page only: now and then a random square slowly turns into another one.
+const MORPH_MS = 6000; // how long one square takes
+const MORPH_EVERY_MS = 800; // how often a new one starts
+let blank = []; // nearly empty tiles
+let inked = []; // tiles with a visible pattern
+
+function sortTiles() {
+  const context = new OffscreenCanvas(24, 24).getContext("2d", { willReadFrequently: true });
+  TILES.forEach(([x, y, width, height], index) => {
+    context.drawImage(image, x + 8, y + 8, width - 16, height - 16, 0, 0, 24, 24); // without the grid lines
+    const pixels = context.getImageData(0, 0, 24, 24).data;
+    let ink = 0;
+    for (let i = 0; i < pixels.length; i += 4) ink += 255 - pixels[i];
+    (ink / 576 < 2 ? blank : inked).push(index);
+  });
+}
+
+function morph(canvas) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const active = new Map();
+  let nextStart = 0;
+  const frame = (now) => {
+    if (canvas !== squares.lastElementChild) return; // left the main page
+    if (now >= nextStart) {
+      const index = Math.floor(Math.random() * canvas.columns * canvas.rows);
+      const from = tileAt(canvas, index);
+      // Empty squares fill in and most filled ones empty out, so the page keeps its balance.
+      const to = pick(blank.includes(from) || Math.random() < 0.3 ? inked : blank);
+      if (!active.has(index) && to !== from) active.set(index, { from, to, start: now });
+      nextStart = now + MORPH_EVERY_MS * (0.5 + Math.random());
     }
-  }
+    for (const [index, { from, to, start }] of active) {
+      const time = Math.min(1, (now - start) / MORPH_MS);
+      drawTile(canvas, index, from);
+      drawTile(canvas, index, to, time * time * (3 - 2 * time));
+      if (time === 1) {
+        canvas.morphed.set(index, to);
+        active.delete(index);
+      }
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 }
 
 function drawnLine(name, parts) {
@@ -132,14 +188,17 @@ function update(change = () => {}) {
   const next = document.createElement("canvas");
   next.section = section;
   next.order = arrangement(section);
+  next.morphed = new Map();
   draw(next);
   squares.append(next);
+  if (section === "home") morph(next);
   const fade = next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Number(settings.fade), easing: "ease-in-out" });
   fade.onfinish = () => old.forEach((canvas) => canvas.remove());
 }
 
 mount();
 image.onload = () => {
+  sortTiles();
   // Strips of the image's own grid lines, for the "drawn" separation lines.
   drawnLine("v1", [[1517, 1501, 2, 1493], [1517, 2997, 2, 1537]]);
   drawnLine("v2", [[1216, 2997, 2, 1537], [1218, 1501, 2, 1493]]);
