@@ -273,7 +273,7 @@ function tag(entry) {
 
 function listItem(entry, selected) {
   const summary = summaryOf(entry);
-  const credit = [entry.composer, formatDate(entry.date, { short: true })].filter(Boolean).join(", ");
+  const credit = [entry.composer, formatDate(entry.date, { short: true })].filter(Boolean).join("\u00a0 "); // two spaces apart
   return `<li>
         <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${tag(entry) && `&nbsp;${tag(entry)}`}</h2>
         ${credit ? `<p class="tag credit">${escapeHtml(credit)}</p>` : ""}
