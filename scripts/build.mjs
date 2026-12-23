@@ -670,10 +670,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .menu-switch button + button { border-left: 0; }
 .menu-switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 
-/* List on the left; the right side only appears once an entry is selected */
+/* List on the left, selected entry on the right, over the background */
 .split { display: grid; grid-template: minmax(0, 1fr) / var(--list-width) minmax(0, 1fr); min-height: 0; }
-.list { overflow-y: auto; }
-[data-selected="true"] .list { border-right: var(--rule); }
+.list { overflow-y: auto; background: var(--paper); border-right: var(--rule); }
 .list ul { padding: var(--pad); list-style: none; }
 .list li + li { margin-top: 30px; }
 .list h2 { font-size: 23px; }
@@ -713,6 +712,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
   [data-menu] .brand { flex-direction: row; align-items: center; gap: 12px; }
   .menu-switch { display: none; }
   .split { display: block; }
+  .list { border-right: 0; }
   [data-selected="true"] .list, [data-selected="false"] .detail { display: none; }
   .detail article { padding: var(--pad) var(--pad) 48px; }
   .back { display: inline-block; margin-bottom: 18px; }
