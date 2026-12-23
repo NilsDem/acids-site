@@ -672,7 +672,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 
 /* List on the left, selected entry on the right, over the background */
 .split { display: grid; grid-template: minmax(0, 1fr) / var(--list-width) minmax(0, 1fr); min-height: 0; }
-.list { overflow-y: auto; background: var(--paper); }
+/* The grey line doubles the background's own grid line, just right of it. */
+.list { overflow-y: auto; background: linear-gradient(#dedede, #dedede) right 3px top / 1px 100% no-repeat var(--paper); }
 .list ul { padding: var(--pad); list-style: none; }
 .list li + li { margin-top: 30px; }
 .list h2 { font-size: 23px; }
@@ -719,6 +720,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
   .menu-switch { display: none; }
   .split { display: block; }
   [data-selected="true"] .list, [data-selected="false"] .detail { display: none; }
+  .list { background: var(--paper); }
   .detail { background: none; }
   .detail article { padding: var(--pad) var(--pad) 48px; }
   .back { display: inline-block; margin-bottom: 18px; }
