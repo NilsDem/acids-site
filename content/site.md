@@ -7,10 +7,11 @@ line: single
 fade_ms: 150
 lighten_percent: 60
 artist_font: text
+sections: [works, tech, research, resources]
 summary: Born within the labs of IRCAM, the ACIDS collective brings together researchers and musicians dedicated to crafting machine-learning tools in service of artistic creation.
 links:
   instagram: https://www.instagram.com/acids.paris/
-  github: https://github.com/acids-ircam
+  GitHub: https://github.com/acids-ircam
   discord: https://discord.gg/UJz6NczEj
   youtube:
 ---

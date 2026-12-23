@@ -1,5 +1,6 @@
 ---
 title: RAVE full tutorial
+category: media
 date: 2024
 type: tutorial
 tool: RAVE

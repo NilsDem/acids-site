@@ -1,5 +1,6 @@
 ---
 title: AFTER drum demo
+category: media
 date: 2026
 type: demo
 tool: AFTER

@@ -1,5 +1,6 @@
 ---
-title: Teaching / Confs
+title: Creative Machine Learning
+category: education
 ---
 
 **Course on creative machine learning**

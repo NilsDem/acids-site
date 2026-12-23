@@ -1,5 +1,6 @@
 ---
-title: Academic Research
+title: Curated list of publications
+category: paper
 ---
 
 List of chosen important papers

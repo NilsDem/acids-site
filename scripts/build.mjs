@@ -152,16 +152,6 @@ async function readEntries(section) {
   return entries.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
 }
 
-async function readPage(name) {
-  const source = await readFile(join(contentDir, `${name}.md`), "utf8");
-  const [data, body] = parseFrontmatter(source);
-  return {
-    ...data,
-    slug: name,
-    body,
-  };
-}
-
 function linkList(links) {
   if (!links) return "";
   const items = Array.isArray(links)
@@ -322,7 +312,7 @@ function detail(entry, section) {
 function sectionPage(section, sections, site, entry) {
   const body = `<main class="split" data-section="${section.id}" data-selected="${entry ? "true" : "false"}">
     <nav class="list" aria-label="${section.label}">
-      <ul>${section.entries.map((item) => listItem(item, item === entry)).join("")}</ul>
+      ${list(section, site, entry)}
     </nav>
     <section class="detail" id="detail">${entry ? detail(entry, section) : ""}</section>
   </main>`;
@@ -334,6 +324,29 @@ function sectionPage(section, sections, site, entry) {
     site,
     current: section.id,
   });
+}
+
+// Every possible section; "sections" in site.md picks the ones shown, in order.
+// With groups, entries are listed under the heading of their "category".
+const SECTIONS = {
+  news: { label: "News" },
+  works: { label: "Works" },
+  tech: { label: "Tech" },
+  research: { label: "Research", groups: { paper: "Papers", conference: "Conferences" } },
+  resources: { label: "Resources", groups: { education: "Education", media: "Medias", social: "Socials" } },
+  team: { label: "Team" },
+};
+
+function list(section, site, selected) {
+  const items = (entries) => entries.map((item) => listItem(item, item === selected)).join("");
+  if (!section.groups) return `<ul>${items(section.entries)}</ul>`;
+  const [fallback] = Object.keys(section.groups);
+  return Object.entries(section.groups).map(([id, label]) => {
+    const content = id === "social"
+      ? Object.entries(site.links || {}).filter(([, href]) => href).map(([name, href]) => `<li><h2><a class="outside" href="${escapeHtml(href)}"${linkAttrs(href)}>${escapeHtml(name)}</a></h2></li>`).join("")
+      : items(section.entries.filter(({ category }) => (category in section.groups ? category : fallback) === id));
+    return content && `<h2 class="group">${label}</h2>\n      <ul${id === "social" ? ' class="socials"' : ""}>${content}</ul>`;
+  }).filter(Boolean).join("\n      ");
 }
 
 // Separation lines: one black, one grey, two grey, or two cut from the squares' own lines.
@@ -434,35 +447,16 @@ async function build() {
 
   const siteSource = await readFile(join(contentDir, "site.md"), "utf8");
   const [site, siteBody] = parseFrontmatter(siteSource);
-  const [news, works, tech, media, team, academicResearch, teachingConfs] = await Promise.all([
-    readEntries("news"),
-    readEntries("works"),
-    readEntries("tech"),
-    readEntries("media"),
-    readEntries("team"),
-    readPage("academic-research"),
-    readPage("teaching-confs"),
-  ]);
-  const techOrder = ["rave", "after", "nn", "torchbend", "flowsynth", "junk", "ravetable"];
-  const teamOrder = ["philippe-esling", "axel-chemla", "nils-demerle", "david-genova", "guillaume-piccarreta"];
-  tech.sort((a, b) => techOrder.indexOf(a.slug) - techOrder.indexOf(b.slug));
-  team.sort((a, b) => teamOrder.indexOf(a.slug) - teamOrder.indexOf(b.slug));
-
-  const socialLinks = Object.fromEntries(Object.entries(site.links || {})
-    .filter(([, href]) => href)
-    .map(([name, href]) => [name[0].toUpperCase() + name.slice(1), href]));
-  const socials = { title: "Socials", slug: "socials", summary: Object.keys(socialLinks).join(", "), body: "", links: socialLinks };
-  const links = [academicResearch, teachingConfs, socials]
-    .map((page) => ({ ...page, section: "links", url: `links/${page.slug}.html` }));
-
-  const sections = [
-    { id: "news", label: "News", entries: news },
-    { id: "works", label: "Works", entries: works },
-    { id: "tech", label: "Tech", entries: tech },
-    { id: "media", label: "Medias", entries: media },
-    { id: "team", label: "Team", entries: team },
-    { id: "links", label: "Links", entries: links },
-  ];
+  const order = {
+    tech: ["rave", "after", "nn", "torchbend", "flowsynth", "junk", "ravetable"],
+    team: ["philippe-esling", "axel-chemla", "nils-demerle", "david-genova", "guillaume-piccarreta"],
+  };
+  const sections = [];
+  for (const id of site.sections) {
+    const entries = await readEntries(id);
+    if (order[id]) entries.sort((a, b) => order[id].indexOf(a.slug) - order[id].indexOf(b.slug));
+    sections.push({ id, ...SECTIONS[id], entries });
+  }
 
   await copyAssets();
   await writeFile(join(distDir, "styles.css"), css, "utf8");
@@ -602,7 +596,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 [data-scroll="off"] .squares { position: sticky; top: 0; margin-bottom: calc(-1 * var(--height)); }
 
 /* Menu: "side" or "top", set by "menu" in content/site.md */
-[data-menu="side"] { --menu-width: 116px; }
+[data-menu="side"] { --menu-width: 122px; }
 [data-menu="side"] body { grid-template: minmax(0, 1fr) / var(--menu-width) minmax(0, 1fr); }
 [data-menu="top"] body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
 .menu { display: flex; background: var(--rule-h); }
@@ -634,8 +628,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 
 /* List on the left, selected entry on the right, over the background */
 .split { display: grid; grid-template: minmax(0, 1fr) / var(--list-width) minmax(0, 1fr); min-height: 0; }
-.list { overflow-y: auto; background: var(--rule-v); }
-.list ul { padding: var(--pad); list-style: none; }
+.list { overflow-y: auto; padding: var(--pad); background: var(--rule-v); }
+.list ul { padding: 0; list-style: none; }
+.list .group { margin-bottom: 14px; color: var(--muted); font: 400 13px/1.4 var(--font-mono); }
+.list ul + .group { margin-top: 48px; }
+.list .socials li + li { margin-top: 8px; }
+.outside { text-transform: capitalize; }
 .list li + li { margin-top: 36px; }
 .list h2 { font-size: 23px; }
 .summary { margin-top: 3px; color: var(--muted); line-height: 1.35; }
@@ -644,8 +642,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 /* Typewriter variant; the indent brings its letters in line with the title. */
 [data-credit="mono"] .credit { margin-top: 4px; color: var(--muted); font: 400 14px/1.3 var(--font-mono); text-indent: 0.5px; }
 [data-credit="mono"] .credit + .summary { margin-top: 4px; }
-.entry { text-decoration: none; }
-.entry:hover, .entry[aria-current] { text-decoration: underline; }
+.entry, .outside { text-decoration: none; }
+.outside:hover, .entry:hover, .entry[aria-current] { text-decoration: underline; }
 .tag { font: 400 13px/1.4 var(--font-mono); white-space: nowrap; }
 
 .detail article { padding: var(--pad) clamp(24px, 3vw, 48px) 64px; }
