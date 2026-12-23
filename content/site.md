@@ -3,7 +3,7 @@ title: ACIDS
 tagline: ACIDS
 menu: side
 background_scroll: true
-line: single
+line: double
 fade_ms: 150
 lighten_percent: 60
 artist_font: text
