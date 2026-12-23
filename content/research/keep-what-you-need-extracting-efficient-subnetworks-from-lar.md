@@ -5,7 +5,7 @@ date: 2025
 place: ICASSP
 category: paper
 links:
-  arXiv: https://arxiv.org/abs/2502.12925
+  Paper: https://arxiv.org/abs/2502.12925
   code: https://github.com/gnvIRCAM/Audio-representation-trimming
 ---
 
