@@ -236,14 +236,14 @@ function youtubeEmbeds(entry) {
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-// "2026-03-25" -> "25 March 2026" (or "Mar 2026" when short), "A to B" -> "A – B".
-function formatDate(value, { short = false } = {}) {
+// "2026-03-25" -> "25 March 2026", "A to B" -> "A – B".
+function formatDate(value) {
   if (!value) return "";
   const parts = String(value).split(/\s+to\s+/).map((part) => {
     const match = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(part.trim());
     if (!match) return { text: part.trim() };
     const [, year, month, day] = match;
-    const dayMonth = [!short && day ? Number(day) : "", short ? MONTHS[Number(month) - 1].slice(0, 3) : MONTHS[Number(month) - 1]].filter(Boolean).join(" ");
+    const dayMonth = [day ? Number(day) : "", MONTHS[Number(month) - 1]].filter(Boolean).join(" ");
     return { year, dayMonth, text: `${dayMonth} ${year}` };
   });
   const [from, to] = parts;
@@ -273,10 +273,9 @@ function tag(entry) {
 
 function listItem(entry, selected) {
   const summary = summaryOf(entry);
-  const credit = [entry.composer, formatDate(entry.date, { short: true })].filter(Boolean).join("\u00a0 "); // two spaces apart
   return `<li>
         <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${tag(entry) && `&nbsp;${tag(entry)}`}</h2>
-        ${credit ? `<p class="tag credit">${escapeHtml(credit)}</p>` : ""}
+        ${entry.composer ? `<p class="tag credit">${escapeHtml(entry.composer)}</p>` : ""}
         ${summary ? `<p class="summary">${escapeHtml(summary)}</p>` : ""}
       </li>`;
 }
