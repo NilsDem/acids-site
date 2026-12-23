@@ -648,14 +648,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .entry:hover, .entry[aria-current] { text-decoration: underline; }
 .tag { font: 400 13px/1.4 var(--font-mono); white-space: nowrap; }
 
-.detail article { max-width: 860px; padding: var(--pad) clamp(24px, 3vw, 48px) 64px; }
+.detail article { padding: var(--pad) clamp(24px, 3vw, 48px) 64px; }
+.detail article > * { max-width: 640px; } /* text and videos share one column */
 .detail h1 { font-size: clamp(34px, 3.6vw, 56px); outline: none; overflow-wrap: break-word; }
 .detail header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 20px; }
 .back { display: none; }
 .facts { margin-bottom: 28px; color: var(--muted); line-height: 1.45; }
 .facts .who { margin-bottom: 4px; color: var(--ink); font-size: 21px; line-height: 1.3; }
 .detail iframe, .detail video { display: block; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 20px; border: var(--rule); background: #000; }
-.prose { max-width: 66ch; overflow-wrap: break-word; text-align: justify; -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 8 4 4; }
+.prose { overflow-wrap: break-word; text-align: justify; -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 8 4 4; }
 .prose .ragged { text-align: left; }
 .prose > * + *, .home p + p { margin-top: 1em; }
 .prose ul { padding-left: 1.2em; }
