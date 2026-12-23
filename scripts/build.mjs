@@ -643,9 +643,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 /* Typewriter variant; the indent brings its letters in line with the title. */
 [data-credit="mono"] .credit { margin-top: 4px; color: var(--muted); font: 400 14px/1.3 var(--font-mono); text-indent: 0.5px; }
 [data-credit="mono"] .credit + .summary { margin-top: 4px; }
-/* Artist on the title's line; it moves down as a whole when there is no room. */
+/* Artist on the title's line: same size, in grey. */
 [data-artist="inline"] .list h2 { display: inline; margin-right: 6px; }
-[data-artist="inline"] .credit { display: inline-block; margin-top: 0; }
+[data-artist="inline"] .credit { display: inline; color: var(--muted); font-size: 23px; line-height: 1.12; }
+[data-artist="inline"][data-credit="text"] .credit { font-family: var(--font-display); }
 [data-artist="inline"] .credit + .summary { margin-top: 3px; }
 .entry { text-decoration: none; }
 .entry:hover, .entry[aria-current] { text-decoration: underline; }
