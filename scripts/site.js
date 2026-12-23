@@ -152,7 +152,7 @@ image.onload = () => {
   drawnLine("h2", [[24, 2099, 2986, 2]]);
   update();
 };
-image.src = "/assets/images/background-bright.png";
+image.src = new URL("assets/images/background-bright.png", document.currentScript.src);
 
 /* ---------- Pages: swapped in place, so the squares can fade and the list keeps its scroll ---------- */
 
@@ -185,7 +185,7 @@ function swap(page) {
     listScroll = 0;
     scrollTo(0, 0);
     for (const link of document.querySelectorAll(".menu nav a")) {
-      if (link.pathname === `/${newMain.dataset.section}/`) link.setAttribute("aria-current", "page");
+      if (link.pathname.endsWith(`/${newMain.dataset.section}/`)) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
     newMain.querySelector(".entry[aria-current]")?.scrollIntoView({ block: "nearest" });

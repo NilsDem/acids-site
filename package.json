@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "dev": "node scripts/build.mjs --watch"
+    "check": "node scripts/check.mjs",
+    "dev": "node scripts/build.mjs --watch",
+    "preview": "node scripts/build.mjs --base=/acids-site && node scripts/check.mjs --base=/acids-site && node scripts/preview.mjs"
   }
 }

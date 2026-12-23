@@ -1,19 +1,17 @@
-// Local preview (npm run dev): serves dist/, rebuilds when content changes, and
+// Local preview (npm run dev): serves .dev/, rebuilds when content changes, and
 // lets the editor read and write the files in content/. Never part of the published site.
 
-import { createReadStream, watch } from "node:fs";
-import { access, mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { watch } from "node:fs";
+import { access, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { extname, join, sep } from "node:path";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { fail, sendFile } from "./files.mjs";
 
 const PORT = Number(process.env.PORT || 4173);
 
-const TYPES = {
-  ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-  ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".gif": "image/gif",
-  ".mp4": "video/mp4", ".otf": "font/otf", ".ttf": "font/ttf",
-};
 const IMAGE_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/svg+xml": "svg", "image/gif": "gif" };
 
 // What the editor shows for each section, in order.
@@ -27,12 +25,22 @@ const FIELDS = {
 };
 const TEXTS = ["title", "composer", "date", "place", "location", "type", "category", "role", "summary"];
 
-const fail = (status, message) => Object.assign(new Error(message), { status });
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const hash = (source) => createHash("sha1").update(source).digest("hex");
 const exists = (path) => access(path).then(() => true, () => false);
 const slugify = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
   .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60).replace(/-$/, "");
+
+// Says so when GitHub has newer changes. Silent when offline or outside a git copy.
+async function warnIfBehind(root) {
+  const env = { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: "ssh -o BatchMode=yes" };
+  const git = async (...args) => (await promisify(execFile)("git", args, { cwd: root, env, timeout: 15000 })).stdout.trim();
+  try {
+    await git("fetch", "--quiet");
+    const behind = Number(await git("rev-list", "--count", "HEAD..@{upstream}"));
+    if (behind) console.log(`\nYour copy is ${behind} change${behind > 1 ? "s" : ""} behind GitHub. Run "git pull" before editing.\n`);
+  } catch { /* nothing to compare with */ }
+}
 
 export async function serve({ root, contentDir, distDir, sections, build, parseFrontmatter, parseScalar, isVideo }) {
   // One build at a time; pages wait for it.
@@ -312,27 +320,7 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
 
   async function file(request, response, url) {
     await building;
-    let path = join(distDir, decodeURIComponent(url.pathname));
-    if (path !== distDir && !path.startsWith(distDir + sep)) throw fail(404, "Not found");
-    let info = await stat(path).catch(() => { throw fail(404, "Not found"); });
-    if (info.isDirectory()) {
-      if (!url.pathname.endsWith("/")) {
-        response.writeHead(302, { location: `${url.pathname.replace(/^\/+/, "/")}/` });
-        response.end();
-        return;
-      }
-      path = join(path, "index.html");
-      info = await stat(path).catch(() => { throw fail(404, "Not found"); });
-    }
-    const headers = { "content-type": TYPES[extname(path)] || "application/octet-stream", "cache-control": "no-cache", "accept-ranges": "bytes" };
-    // Videos are read in parts.
-    const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range || "") || [];
-    const start = Number(from || 0);
-    const end = Math.min(to ? Number(to) : Infinity, info.size - 1);
-    if (from && start <= end) response.writeHead(206, { ...headers, "content-length": end - start + 1, "content-range": `bytes ${start}-${end}/${info.size}` });
-    else response.writeHead(200, { ...headers, "content-length": info.size });
-    if (request.method === "HEAD" || !info.size) response.end();
-    else createReadStream(path, from && start <= end ? { start, end } : {}).on("error", () => response.destroy()).pipe(response);
+    await sendFile(request, response, distDir, url.pathname);
   }
 
   const server = createServer(async (request, response) => {
@@ -359,5 +347,8 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
     clearTimeout(timer);
     timer = setTimeout(() => rebuild().catch(console.error), 100);
   });
-  server.listen(PORT, "127.0.0.1", () => console.log(`Open http://localhost:${PORT}`));
+  server.listen(PORT, "127.0.0.1", () => {
+    console.log(`Open http://localhost:${PORT}`);
+    warnIfBehind(root);
+  });
 }

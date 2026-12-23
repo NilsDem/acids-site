@@ -3,13 +3,15 @@ import { mkdir, readFile, readdir, rm, stat, writeFile, copyFile as copy } from 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = dirname(fileURLToPath(import.meta.url)).replace(/\/scripts$/, "");
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const contentDir = join(root, "content");
-const distDir = join(root, "dist");
 
 const args = new Set(process.argv.slice(2));
 // The local preview (npm run dev) adds the editor, the display options and the drafts.
 const preview = args.has("--watch");
+const distDir = join(root, preview ? ".dev" : "dist");
+// Where the site lives on its domain: "/acids-site" on GitHub Pages, "" at the root.
+const base = (process.argv.find((arg) => arg.startsWith("--base=")) || "").slice(7).replace(/\/$/, "");
 // Added to the style and script links, so browsers never reuse an old copy.
 const version = Date.now().toString(36);
 
@@ -22,6 +24,11 @@ function escapeHtml(value = "") {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+// Addresses are written from the root ("/works/", "/assets/…") everywhere; this puts the base in front.
+function withBase(html) {
+  return html.replace(/(\s(?:href|src)=")\/(?!\/)/g, `$1${base}/`);
 }
 
 function linkAttrs(href = "") {
@@ -468,13 +475,13 @@ async function build() {
 
   for (const section of sections) {
     await mkdir(join(distDir, section.id), { recursive: true });
-    await writeFile(join(distDir, section.id, "index.html"), sectionPage(section, sections, site), "utf8");
+    await writeFile(join(distDir, section.id, "index.html"), withBase(sectionPage(section, sections, site)), "utf8");
     for (const entry of section.entries) {
-      await writeFile(join(distDir, entry.url), sectionPage(section, sections, site, entry), "utf8");
+      await writeFile(join(distDir, entry.url), withBase(sectionPage(section, sections, site, entry)), "utf8");
     }
   }
 
-  await writeFile(join(distDir, "index.html"), pageShell({
+  await writeFile(join(distDir, "index.html"), withBase(pageShell({
     title: "ACIDS",
     description: site.summary,
     body: `<main class="home">
@@ -485,33 +492,10 @@ async function build() {
   </main>`,
     sections,
     site,
-  }), "utf8");
+  })), "utf8");
 }
 
 const FONT_FACES = [
-  ["Argentum Sans", "ArgentumSans-Thin.ttf", 100, "normal"],
-  ["Argentum Sans", "ArgentumSans-ThinItalic.ttf", 100, "italic"],
-  ["Argentum Sans", "ArgentumSans-ExtraLight.ttf", 200, "normal"],
-  ["Argentum Sans", "ArgentumSans-ExtraLightItalic.ttf", 200, "italic"],
-  ["Argentum Sans", "ArgentumSans-Light.ttf", 300, "normal"],
-  ["Argentum Sans", "ArgentumSans-LightItalic.ttf", 300, "italic"],
-  ["Argentum Sans", "ArgentumSans-Regular.ttf", 400, "normal"],
-  ["Argentum Sans", "ArgentumSans-Italic.ttf", 400, "italic"],
-  ["Argentum Sans", "ArgentumSans-Medium.ttf", 500, "normal"],
-  ["Argentum Sans", "ArgentumSans-MediumItalic.ttf", 500, "italic"],
-  ["Argentum Sans", "ArgentumSans-SemiBold.ttf", 600, "normal"],
-  ["Argentum Sans", "ArgentumSans-SemiBoldItalic.ttf", 600, "italic"],
-  ["Argentum Sans", "ArgentumSans-Bold.ttf", 700, "normal"],
-  ["Argentum Sans", "ArgentumSans-BoldItalic.ttf", 700, "italic"],
-  ["Argentum Sans", "ArgentumSans-ExtraBold.ttf", 800, "normal"],
-  ["Argentum Sans", "ArgentumSans-ExtraBoldItalic.ttf", 800, "italic"],
-  ["Argentum Sans", "ArgentumSans-Black.ttf", 900, "normal"],
-  ["Argentum Sans", "ArgentumSans-BlackItalic.ttf", 900, "italic"],
-  ["DIN", "DIN-Light.ttf", 300, "normal"],
-  ["DIN", "DIN-Regular.ttf", 400, "normal"],
-  ["DIN", "DIN-Medium.ttf", 500, "normal"],
-  ["DIN", "DIN-Bold.ttf", 700, "normal"],
-  ["DIN Black Alternate", "DIN-BlackAlternate.ttf", 900, "normal"],
   ["Decalotype", "Decalotype-Light.otf", 300, "normal"],
   ["Decalotype", "Decalotype-LightItalic.otf", 300, "italic"],
   ["Decalotype", "Decalotype-Regular.otf", 400, "normal"],
@@ -526,16 +510,14 @@ const FONT_FACES = [
   ["Decalotype", "Decalotype-ExtraBoldItalic.otf", 800, "italic"],
   ["Decalotype", "Decalotype-Black.otf", 900, "normal"],
   ["Decalotype", "Decalotype-BlackItalic.otf", 900, "italic"],
-  ["Gilroy", "Gilroy-Heavy.ttf", 900, "normal"],
   ["Oswald", "Oswald-Regular.ttf", 400, "normal"],
-  ["Bounded", "Bounded-Bold.otf", 700, "normal"],
 ];
 
 const fontFaceCss = FONT_FACES.map(([family, file, weight, style]) => {
   const format = file.endsWith(".otf") ? "opentype" : "truetype";
   return `@font-face {
   font-family: "${family}";
-  src: url("/assets/fonts/${file}") format("${format}");
+  src: url("assets/fonts/${file}") format("${format}");
   font-weight: ${weight};
   font-style: ${style};
   font-display: swap;

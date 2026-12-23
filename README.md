@@ -1,8 +1,55 @@
 # ACIDS website
 
-Static website generated from Markdown content.
+The website of the ACIDS collective, generated from the Markdown files in `content/`.
 
-## Edit content
+- **Public site:** https://acids-ircam.github.io/acids-site/, published from the `main` branch.
+- **Editing:** run the site on your computer, where it has an **Edit** button.
+
+Both come from the same files and the same code. The previous version of the site is kept in the `legacy` branch.
+
+## Edit the site
+
+**The first time**
+
+1. Install [Node.js](https://nodejs.org) (version 22 or later) and [git](https://git-scm.com). Nothing else is needed.
+2. Get a copy of the site:
+
+   ```sh
+   git clone https://github.com/acids-ircam/acids-site.git
+   cd acids-site
+   ```
+
+**Each time**
+
+1. Get the latest version, then start the site:
+
+   ```sh
+   git pull
+   npm run dev
+   ```
+
+2. Open http://localhost:4173 and click **Edit**, at the bottom left.
+3. Click an entry to change it, or "+ New entry" to add one. **Save** (Cmd + S) writes it to your computer only. Tick *draft* to keep an entry off the public site; its text can still be read in this public repository.
+4. Stop the site with Ctrl + C and publish your changes:
+
+   ```sh
+   git add content assets/entries
+   git commit -m "Say what you changed"
+   git pull --no-rebase
+   git push
+   ```
+
+The public site updates a few minutes later. You can follow it in the [Actions tab](https://github.com/acids-ircam/acids-site/actions).
+
+- **You can't push?** You need write access to the repository: ask an admin, or fork it and open a pull request.
+- **git reports a conflict?** Someone changed the same lines. Open the file it names, keep the right version, remove the `<<<<`, `====` and `>>>>` lines, then `git add` it, commit and push.
+- **The publication failed?** The previous version stays online. The Actions tab says which link or file is the problem.
+
+To see the site exactly as it will be published, without the editor, run `npm run preview`.
+
+## Content files
+
+The editor covers the entries. The home text and the settings are changed directly in `content/site.md`.
 
 - Home text, social links, menu position (`menu: side` or `menu: top`) and whether the background scrolls with the text (`background_scroll`), separation lines (`line: black`, `single`, `double` or `drawn`) and the speed of the background change (`fade_ms`) and how much lighter the background squares are (`lighten_percent`), and the font of the artist names (`artist_font: text` or `mono`): `content/site.md`
 - Which sections are shown, and in which order: `sections` in `content/site.md` (news is hidden for now)
@@ -35,23 +82,20 @@ featured: true
 Main text of the page, written in Markdown.
 ```
 
-To add a new page, duplicate an existing Markdown file in the right `content/` folder, edit the frontmatter and body, then run `npm run build`. YouTube, Vimeo and `.mp4` addresses in `files` or `media` are embedded automatically.
+To add a new page, duplicate an existing Markdown file in the right `content/` folder, edit the frontmatter and body. YouTube, Vimeo and `.mp4` addresses in `files` or `media` are embedded automatically.
 
-## Build
+## Commands
 
-```sh
-npm run build
-```
+| Command | What it does |
+|---|---|
+| `npm run dev` | The site with the editor, at http://localhost:4173. It rebuilds when a file in `content/` changes; reload the page to see it. After changing a file in `scripts/`, stop it and start it again. |
+| `npm run preview` | The site as published, at http://localhost:4174/acids-site/ |
+| `npm run build` | Writes the public site to `dist/` |
+| `npm run check` | Looks for broken links, missing files, drafts and editor code in `dist/` |
 
-The generated website is written to `dist/`.
+## Publishing
 
-## Local preview
-
-```sh
-npm run dev
-```
-
-Then open `http://localhost:4173`. It rebuilds when a file in `content/` changes; reload the page to see it. After changing a file in `scripts/`, stop it and start it again.
+`.github/workflows/publish.yml` builds, checks and publishes the site on every push to `main`. An admin has to turn it on once: Settings > Pages > Source: **GitHub Actions**. The address of the site (`/acids-site/`, or a custom domain) is picked up automatically.
 
 ## Editor
 
