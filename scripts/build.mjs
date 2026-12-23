@@ -627,19 +627,19 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18e
 a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* The background is sized and placed so that the vertical grid line in the middle
-   of the image (x = 1518 of 3012px) sits exactly on the list / entry divider. */
+   of the image (x = 1517 of 3012px) is the edge between the list and the entry. */
 .bg-image {
-  --line: 0.50398;
+  --line: 0.50365;
   --width: max(var(--divider) / var(--line), (100vw - var(--divider)) / (1 - var(--line)));
   position: fixed;
   inset: -20px 0;
   z-index: -1;
   background: url("/assets/images/background-bright.png") no-repeat;
   background-size: var(--width) auto;
-  background-position: calc(var(--divider) - 0.5px - var(--width) * var(--line)) center;
+  background-position: calc(var(--divider) + 0.5px - var(--width) * var(--line)) center;
   animation: bg-drift 40s ease-in-out infinite alternate;
 }
-/* Vertical only, so the grid stays on the divider. */
+/* Vertical only, so the grid line stays on the edge. */
 @keyframes bg-drift {
   from { transform: translateY(-10px); }
   to { transform: translateY(10px); }
@@ -672,7 +672,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 
 /* List on the left, selected entry on the right, over the background */
 .split { display: grid; grid-template: minmax(0, 1fr) / var(--list-width) minmax(0, 1fr); min-height: 0; }
-.list { overflow-y: auto; background: var(--paper); border-right: var(--rule); }
+.list { overflow-y: auto; background: var(--paper); }
 .list ul { padding: var(--pad); list-style: none; }
 .list li + li { margin-top: 30px; }
 .list h2 { font-size: 23px; }
@@ -712,7 +712,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
   [data-menu] .brand { flex-direction: row; align-items: center; gap: 12px; }
   .menu-switch { display: none; }
   .split { display: block; }
-  .list { border-right: 0; }
   [data-selected="true"] .list, [data-selected="false"] .detail { display: none; }
   .detail article { padding: var(--pad) var(--pad) 48px; }
   .back { display: inline-block; margin-bottom: 18px; }
