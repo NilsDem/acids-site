@@ -234,14 +234,14 @@ function youtubeEmbeds(entry) {
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-// "2026-03-25" -> "25 March 2026" (or "March 2026" when short), "A to B" -> "A – B".
-function formatDate(value, { short = false } = {}) {
+// "2026-03-25" -> "25 March 2026", "A to B" -> "A – B".
+function formatDate(value) {
   if (!value) return "";
   const parts = String(value).split(/\s+to\s+/).map((part) => {
     const match = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(part.trim());
     if (!match) return { text: part.trim() };
     const [, year, month, day] = match;
-    const dayMonth = [!short && day ? Number(day) : "", MONTHS[Number(month) - 1]].filter(Boolean).join(" ");
+    const dayMonth = [day ? Number(day) : "", MONTHS[Number(month) - 1]].filter(Boolean).join(" ");
     return { year, dayMonth, text: `${dayMonth} ${year}` };
   });
   const [from, to] = parts;
@@ -257,26 +257,22 @@ function plainText(markdown = "") {
     .trim();
 }
 
-// One sentence for the lists: the summary, or the first sentence of the text.
+// One sentence for the lists: the summary, a role, or the first sentence of the text.
 function summaryOf(entry) {
-  if (entry.summary) return entry.summary;
+  if (entry.summary || entry.role) return entry.summary || entry.role;
   const firstLine = plainText(entry.body).split(/\n/)[0] || "";
   return /^.*?[.!?](?=\s|$)/.exec(firstLine)?.[0] || firstLine;
 }
 
-function tag(value) {
-  return value ? `<span class="tag">[${escapeHtml(value)}]</span>` : "";
+// Only technologies show their type, as [tool] or [hardware].
+function tag(entry) {
+  return entry.section === "tech" && entry.type ? `<span class="tag">[${escapeHtml(entry.type)}]</span>` : "";
 }
 
 function listItem(entry, selected) {
-  const subtitle = [
-    entry.date ? `<span>${escapeHtml(formatDate(entry.date, { short: true }))}</span>` : "",
-    entry.role ? `<span>${escapeHtml(entry.role)}</span>` : "",
-  ].filter(Boolean).join(" ");
   const summary = summaryOf(entry);
   return `<li>
-        <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${entry.type ? `&nbsp;${tag(entry.type)}` : ""}</h2>
-        ${subtitle ? `<p class="subtitle">${subtitle}</p>` : ""}
+        <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${tag(entry) && `&nbsp;${tag(entry)}`}</h2>
         ${summary ? `<p class="summary">${escapeHtml(summary)}</p>` : ""}
       </li>`;
 }
@@ -307,7 +303,7 @@ function detail(entry, section) {
       <a class="back" href="/${section.id}/">← ${section.label}</a>
       <header>
         <h1 tabindex="-1">${escapeHtml(entry.title)}</h1>
-        ${tag(entry.type)}
+        ${tag(entry)}
       </header>
       ${facts(entry)}
       ${mediaEmbed(entry)}
@@ -622,7 +618,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .list h2 { font-size: 23px; }
 .entry { text-decoration: none; }
 .entry:hover, .entry[aria-current] { text-decoration: underline; }
-.subtitle { margin-top: 3px; font-size: 15px; }
 .tag { font: 400 13px/1.4 var(--font-mono); white-space: nowrap; }
 .summary { margin-top: 3px; color: var(--muted); line-height: 1.35; }
 

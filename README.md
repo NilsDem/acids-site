@@ -13,7 +13,7 @@ Static website generated from Markdown content.
 - Academic research: `content/academic-research.md`
 - Teaching / conferences: `content/teaching-confs.md`
 
-Each section page lists its entries on the left: title, date or role, `type` shown as a `[tag]`, and the one-sentence `summary`. Clicking an entry opens it on the right.
+Each section page lists its entries on the left: title and one-sentence `summary` (or `role` for the team). Technologies also show their `type` as a `[tag]`. Clicking an entry opens it on the right.
 
 Each content file uses frontmatter for structured fields such as `composer`, `date`, `location`, `place`, `files`, `media`, `type` and `technologies`.
 
