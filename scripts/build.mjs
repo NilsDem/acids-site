@@ -631,7 +631,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .split { display: grid; grid-template: minmax(0, 1fr) / var(--list-width) minmax(0, 1fr); min-height: 0; }
 .list { overflow-y: auto; background: var(--rule-v); }
 .list ul { padding: var(--pad); list-style: none; }
-.list li + li { margin-top: 30px; }
+.list li + li { margin-top: 36px; }
 .list h2 { font-size: 23px; }
 .list .credit { margin-top: 3px; color: var(--muted); white-space: normal; }
 .entry { text-decoration: none; }
