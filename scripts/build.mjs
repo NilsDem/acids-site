@@ -236,14 +236,14 @@ function youtubeEmbeds(entry) {
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-// "2026-03-25" -> "25 March 2026", "A to B" -> "A – B".
-function formatDate(value) {
+// "2026-03-25" -> "25 March 2026" (or "Mar 2026" when short), "A to B" -> "A – B".
+function formatDate(value, { short = false } = {}) {
   if (!value) return "";
   const parts = String(value).split(/\s+to\s+/).map((part) => {
     const match = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(part.trim());
     if (!match) return { text: part.trim() };
     const [, year, month, day] = match;
-    const dayMonth = [day ? Number(day) : "", MONTHS[Number(month) - 1]].filter(Boolean).join(" ");
+    const dayMonth = [!short && day ? Number(day) : "", short ? MONTHS[Number(month) - 1].slice(0, 3) : MONTHS[Number(month) - 1]].filter(Boolean).join(" ");
     return { year, dayMonth, text: `${dayMonth} ${year}` };
   });
   const [from, to] = parts;
@@ -273,9 +273,10 @@ function tag(entry) {
 
 function listItem(entry, selected) {
   const summary = summaryOf(entry);
+  const credit = entry.composer && [entry.composer, formatDate(entry.date, { short: true })].filter(Boolean).join(", ");
   return `<li>
         <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${tag(entry) && `&nbsp;${tag(entry)}`}</h2>
-        ${entry.composer ? `<p class="credit">${escapeHtml(entry.composer)}</p>` : ""}
+        ${credit ? `<p class="credit">${escapeHtml(credit)}</p>` : ""}
         ${summary ? `<p class="summary">${escapeHtml(summary)}</p>` : ""}
       </li>`;
 }
@@ -342,17 +343,16 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
   const line = LINES.includes(site.line) ? site.line : "single";
   const fade = Number(site.fade_ms ?? 150);
   const credit = site.artist_font === "mono" ? "mono" : "text";
-  const artist = site.artist_position === "below" ? "below" : "inline";
   const lighten = Number(site.lighten_percent ?? 60);
   return `<!doctype html>
-<html lang="en" data-menu="${menu}" data-scroll="${scroll}" data-line="${line}" data-fade="${fade}" data-lighten="${lighten}" data-credit="${credit}" data-artist="${artist}">
+<html lang="en" data-menu="${menu}" data-scroll="${scroll}" data-line="${line}" data-fade="${fade}" data-lighten="${lighten}" data-credit="${credit}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description || "ACIDS")}" />
   <link rel="stylesheet" href="/styles.css?v=${version}">
-  ${preview ? `<script>for (const key of ["menu", "scroll", "line", "fade", "lighten", "credit", "artist"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
+  ${preview ? `<script>for (const key of ["menu", "scroll", "line", "fade", "lighten", "credit"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
   <script src="/site.js?v=${version}" defer></script>
 </head>
 <body>
@@ -364,8 +364,7 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
     ${preview ? `<div class="menu-switch" role="group" aria-label="Preview options">
       <div><button type="button" data-set="menu" data-value="side">Side</button><button type="button" data-set="menu" data-value="top">Top</button></div>
       <div class="line-options">${LINES.map((line) => `<button type="button" data-set="line" data-value="${line}">${line}</button>`).join("")}</div>
-      <div title="Artist names next to or below the title"><button type="button" data-set="artist" data-value="inline">Inline</button><button type="button" data-set="artist" data-value="below">Below</button></div>
-      <div title="Font of the artist names"><button type="button" data-set="credit" data-value="text">Text</button><button type="button" data-set="credit" data-value="mono">Mono</button></div>
+      <div title="Font of the artist and date"><button type="button" data-set="credit" data-value="text">Text</button><button type="button" data-set="credit" data-value="mono">Mono</button></div>
       <div><button type="button" data-set="scroll" data-value="on" title="Background scrolls with the text">Scroll</button></div>
       <label>Fade <output></output><input type="range" data-slider="fade" data-unit=" ms" min="0" max="1000" step="10"></label>
       <label title="How much lighter the squares are">Light <output></output><input type="range" data-slider="lighten" data-unit="%" min="0" max="100" step="5"></label>
@@ -643,11 +642,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 /* Typewriter variant; the indent brings its letters in line with the title. */
 [data-credit="mono"] .credit { margin-top: 4px; color: var(--muted); font: 400 14px/1.3 var(--font-mono); text-indent: 0.5px; }
 [data-credit="mono"] .credit + .summary { margin-top: 4px; }
-/* Artist on the title's line: same size, in grey. */
-[data-artist="inline"] .list h2 { display: inline; margin-right: 6px; }
-[data-artist="inline"] .credit { display: inline; color: var(--muted); font-size: 23px; line-height: 1.12; }
-[data-artist="inline"][data-credit="text"] .credit { font-family: var(--font-display); }
-[data-artist="inline"] .credit + .summary { margin-top: 3px; }
 .entry { text-decoration: none; }
 .entry:hover, .entry[aria-current] { text-decoration: underline; }
 .tag { font: 400 13px/1.4 var(--font-mono); white-space: nowrap; }
