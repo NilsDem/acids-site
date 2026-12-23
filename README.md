@@ -4,7 +4,7 @@ Static website generated from Markdown content.
 
 ## Edit content
 
-- Global intro and links: `content/site.md`
+- Home text, social links and menu position (`menu: side` or `menu: top`): `content/site.md`
 - News: `content/news/*.md`
 - Works: `content/works/*.md`
 - Technologies: `content/tech/*.md`
@@ -12,6 +12,8 @@ Static website generated from Markdown content.
 - Team members: `content/team/*.md`
 - Academic research: `content/academic-research.md`
 - Teaching / conferences: `content/teaching-confs.md`
+
+Each section page lists its entries on the left: title, date or role, `type` shown as a `[tag]`, and the one-sentence `summary`. Clicking an entry opens it on the right.
 
 Each content file uses frontmatter for structured fields such as `composer`, `date`, `location`, `place`, `files`, `media`, `type` and `technologies`.
 

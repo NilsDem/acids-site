@@ -7,6 +7,8 @@ const contentDir = join(root, "content");
 const distDir = join(root, "dist");
 
 const args = new Set(process.argv.slice(2));
+// The local preview (npm run dev) adds a switch to compare the two menu positions.
+const preview = args.has("--watch");
 
 function escapeHtml(value = "") {
   return String(value)
@@ -141,7 +143,6 @@ async function readEntries(section) {
       slug,
       section,
       body,
-      bodyHtml: markdownToHtml(body),
       url: `${section}/${slug}.html`,
     });
   }
@@ -156,15 +157,7 @@ async function readPage(name) {
     ...data,
     slug: name,
     body,
-    bodyHtml: markdownToHtml(body),
   };
-}
-
-function metaLine(entry) {
-  return [entry.composer, entry.date, entry.place || entry.location, entry.type]
-    .filter(Boolean)
-    .map(escapeHtml)
-    .join(" / ");
 }
 
 function linkList(links) {
@@ -191,28 +184,6 @@ function isYouTubeUrl(url) {
 function nonYouTubeLinks(links) {
   if (!Array.isArray(links)) return links;
   return links.filter((href) => !isYouTubeUrl(href));
-}
-
-function chips(values) {
-  if (!values) return "";
-  const list = Array.isArray(values) ? values : [values];
-  return `<div class="chips">${list.map((value) => `<span>${escapeHtml(value)}</span>`).join("")}</div>`;
-}
-
-function card(entry) {
-  return `<article class="card ${entry.featured ? "featured" : ""}">
-    <a class="card-link" href="${entry.url}">
-      <span class="kicker">${escapeHtml(entry.type || entry.status || entry.section)}</span>
-      <h3>${escapeHtml(entry.title)}</h3>
-      ${metaLine(entry) ? `<p class="meta">${metaLine(entry)}</p>` : ""}
-      <p>${escapeHtml(entry.summary || entry.body.split(/\n/)[0] || "")}</p>
-      ${chips(entry.technologies || entry.tool)}
-    </a>
-  </article>`;
-}
-
-function cardGrid(entries) {
-  return entries.map(card).join("");
 }
 
 function mediaEmbed(entry) {
@@ -261,87 +232,136 @@ function youtubeEmbeds(entry) {
   </section>`;
 }
 
-function personCard(entry) {
-  return `<article class="person-card">
-    <div class="person-copy">
-      <h3>${escapeHtml(entry.title)}</h3>
-      ${entry.role ? `<p class="meta">${escapeHtml(entry.role)}</p>` : ""}
-      ${entry.bodyHtml ? `<div class="person-bio">${entry.bodyHtml}</div>` : ""}
-      ${linkList(entry.links)}
-    </div>
-  </article>`;
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// "2026-03-25" -> "25 March 2026" (or "March 2026" when short), "A to B" -> "A – B".
+function formatDate(value, { short = false } = {}) {
+  if (!value) return "";
+  const parts = String(value).split(/\s+to\s+/).map((part) => {
+    const match = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(part.trim());
+    if (!match) return { text: part.trim() };
+    const [, year, month, day] = match;
+    const dayMonth = [!short && day ? Number(day) : "", MONTHS[Number(month) - 1]].filter(Boolean).join(" ");
+    return { year, dayMonth, text: `${dayMonth} ${year}` };
+  });
+  const [from, to] = parts;
+  if (!to || from.text === to.text) return from.text;
+  return `${from.year && from.year === to.year ? from.dayMonth : from.text} – ${to.text}`;
 }
 
-function peopleGrid(entries) {
-  return `<div class="people-grid">${entries.map(personCard).join("")}</div>`;
+function plainText(markdown = "") {
+  return markdown
+    .replace(/^#{1,3}\s+/gm, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\*+/g, "")
+    .trim();
 }
 
-function mainNav(current = "") {
-  const itemClass = (id) => (current === id ? "nav-item active" : "nav-item");
-  return `<nav class="main-nav" aria-label="Main navigation">
-    <div class="${itemClass("news")}"><a href="/#news">News</a></div>
-    <div class="${itemClass("works")}">
-      <a href="/#works">Works</a>
-      <div class="submenu">
-        <a href="/#works">artistic collaborations</a>
-        <a href="/#people">featured artists</a>
-      </div>
-    </div>
-    <div class="${itemClass("tech")}">
-      <a href="/#tech">Tech</a>
-      <div class="submenu">
-        <a href="/tech/rave.html">RAVE</a>
-        <a href="/tech/after.html">AFTER</a>
-      </div>
-    </div>
-    <div class="${itemClass("media")}"><a href="/#media">Medias</a></div>
-    <div class="${itemClass("links")}">
-      <a href="/#links">Links</a>
-      <div class="submenu">
-        <a href="https://www.instagram.com/acids.paris/" target="_blank" rel="noreferrer">Instagram</a>
-        <a href="https://discord.gg/UJz6NczEj" target="_blank" rel="noreferrer">Discord</a>
-        <span>Youtube</span>
-        <a href="https://github.com/acids-ircam" target="_blank" rel="noreferrer">Github</a>
-      </div>
-    </div>
-  </nav>`;
+// One sentence for the lists: the summary, or the first sentence of the text.
+function summaryOf(entry) {
+  if (entry.summary) return entry.summary;
+  const firstLine = plainText(entry.body).split(/\n/)[0] || "";
+  return /^.*?[.!?](?=\s|$)/.exec(firstLine)?.[0] || firstLine;
 }
 
-function pageShell({ title, description, body, current = "" }) {
+function tag(value) {
+  return value ? `<span class="tag">[${escapeHtml(value)}]</span>` : "";
+}
+
+function listItem(entry, selected) {
+  const subtitle = [
+    entry.date ? `<span>${escapeHtml(formatDate(entry.date, { short: true }))}</span>` : "",
+    entry.role ? `<span>${escapeHtml(entry.role)}</span>` : "",
+    tag(entry.type),
+  ].filter(Boolean).join(" ");
+  const summary = summaryOf(entry);
+  return `<li><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>
+        <h2>${escapeHtml(entry.title)}</h2>
+        ${subtitle ? `<p class="subtitle">${subtitle}</p>` : ""}
+        ${summary ? `<p class="summary">${escapeHtml(summary)}</p>` : ""}
+      </a></li>`;
+}
+
+function facts(entry) {
+  const list = (value) => (Array.isArray(value) ? value.join(", ") : value);
+  const rows = [
+    ["Artist", entry.composer],
+    ["Date", formatDate(entry.date)],
+    ["Place", [entry.place, entry.location].filter(Boolean).join(", ")],
+    ["Role", entry.role],
+    ["Tech", list(entry.technologies || entry.tool)],
+  ].filter(([, value]) => value);
+  if (!rows.length) return "";
+  return `<dl class="facts">${rows
+    .map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`)
+    .join("")}</dl>`;
+}
+
+// Many texts open with a "# Title by ..." heading that repeats the page title.
+function bodyWithoutTitle(entry) {
+  const [first, ...rest] = entry.body.split(/\r?\n/);
+  return /^#\s/.test(first) && first.toLowerCase().includes(entry.title.toLowerCase()) ? rest.join("\n") : entry.body;
+}
+
+function detail(entry, section) {
+  return `<article>
+      <a class="back" href="/${section.id}/">← ${section.label}</a>
+      <header>
+        <h1 tabindex="-1">${escapeHtml(entry.title)}</h1>
+        ${tag(entry.type)}
+      </header>
+      ${facts(entry)}
+      ${mediaEmbed(entry)}
+      ${youtubeEmbeds(entry)}
+      <div class="prose">${markdownToHtml(bodyWithoutTitle(entry))}</div>
+      ${linkList(entry.links || nonYouTubeLinks(entry.files))}
+    </article>`;
+}
+
+function sectionPage(section, sections, site, entry) {
+  const body = `<main class="split" data-selected="${entry ? "true" : "false"}">
+    <nav class="list" aria-label="${section.label}">
+      <ul>${section.entries.map((item) => listItem(item, item === entry)).join("")}</ul>
+    </nav>
+    <section class="detail" id="detail">${entry ? detail(entry, section) : ""}</section>
+  </main>`;
+  return pageShell({
+    title: `${entry ? entry.title : section.label} / ACIDS`,
+    description: entry ? summaryOf(entry) : site.summary,
+    body,
+    sections,
+    site,
+    current: section.id,
+  });
+}
+
+function pageShell({ title, description, body, sections, site, current = "" }) {
+  const menu = site.menu === "top" ? "top" : "side";
   return `<!doctype html>
-<html lang="en">
+<html lang="en" data-menu="${menu}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description || "ACIDS")}" />
   <link rel="stylesheet" href="/styles.css">
+  ${preview ? `<script>document.documentElement.dataset.menu = localStorage.getItem("menu") || "${menu}";</script>` : ""}
+  <script src="/site.js" defer></script>
 </head>
 <body>
   <div class="bg-image" aria-hidden="true"></div>
-  <header class="topbar">
+  <header class="menu">
     <a class="brand" href="/"><img src="/assets/logo/acids-logo-transparent.png" alt=""><span>ACIDS</span></a>
-    ${mainNav(current)}
+    <nav aria-label="Main navigation">
+      ${sections.map(({ id, label }) => `<a href="/${id}/"${id === current ? ' aria-current="page"' : ""}>${label}</a>`).join("\n      ")}
+    </nav>
+    ${preview ? `<div class="menu-switch" role="group" aria-label="Menu position (preview only)">
+      <button type="button" data-set-menu="side">Side</button><button type="button" data-set-menu="top">Top</button>
+    </div>` : ""}
   </header>
   ${body}
 </body>
 </html>`;
-}
-
-function detailPage(entry) {
-  const description = entry.summary || entry.body.split(/\n/)[0];
-  const body = `<main class="detail">
-    <a class="back" href="/#${entry.section}">← Back to ${entry.section}</a>
-    <p class="kicker">${escapeHtml(entry.type || entry.section)}</p>
-    <h1>${escapeHtml(entry.title)}</h1>
-    ${metaLine(entry) ? `<p class="lead meta">${metaLine(entry)}</p>` : ""}
-    ${chips(entry.technologies || entry.tool)}
-    <section class="prose">${entry.bodyHtml}</section>
-    ${mediaEmbed(entry)}
-    ${youtubeEmbeds(entry)}
-    ${linkList(entry.links || nonYouTubeLinks(entry.files))}
-  </main>`;
-  return pageShell({ title: `${entry.title} / ACIDS`, description, body, current: entry.section });
 }
 
 async function copyAssets() {
@@ -414,83 +434,110 @@ async function build() {
   const teamOrder = ["philippe-esling", "axel-chemla", "nils-demerle", "david-genova", "guillaume-piccarreta"];
   tech.sort((a, b) => techOrder.indexOf(a.slug) - techOrder.indexOf(b.slug));
   team.sort((a, b) => teamOrder.indexOf(a.slug) - teamOrder.indexOf(b.slug));
-  const pressKitNews = news.find((entry) => entry.slug === "press-kit") || news[0];
+
+  const socialLinks = Object.fromEntries(Object.entries(site.links || {})
+    .filter(([, href]) => href)
+    .map(([name, href]) => [name[0].toUpperCase() + name.slice(1), href]));
+  const socials = { title: "Socials", slug: "socials", summary: Object.keys(socialLinks).join(", "), body: "", links: socialLinks };
+  const links = [academicResearch, teachingConfs, socials]
+    .map((page) => ({ ...page, section: "links", url: `links/${page.slug}.html` }));
+
+  const sections = [
+    { id: "news", label: "News", entries: news },
+    { id: "works", label: "Works", entries: works },
+    { id: "tech", label: "Tech", entries: tech },
+    { id: "media", label: "Medias", entries: media },
+    { id: "team", label: "Team", entries: team },
+    { id: "links", label: "Links", entries: links },
+  ];
 
   await copyAssets();
   await writeFile(join(distDir, "styles.css"), css, "utf8");
+  await writeFile(join(distDir, "site.js"), clientScript, "utf8");
 
-  for (const entry of [...news, ...works, ...tech, ...media]) {
-    const file = join(distDir, entry.url);
-    await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, detailPage(entry), "utf8");
+  for (const section of sections) {
+    await mkdir(join(distDir, section.id), { recursive: true });
+    await writeFile(join(distDir, section.id, "index.html"), sectionPage(section, sections, site), "utf8");
+    for (const entry of section.entries) {
+      await writeFile(join(distDir, entry.url), sectionPage(section, sections, site, entry), "utf8");
+    }
   }
-
-  const intro = markdownToHtml(siteBody);
-  const body = `<main>
-    <section class="hero">
-      <div class="hero-copy">
-        <div class="hero-title-lockup">
-        <figure class="hero-mark">
-          <img src="/assets/logo/acids-logo-transparent.png" alt="ACIDS">
-        </figure>
-          <h1>${escapeHtml(site.tagline)}</h1>
-        </div>
-        <div class="lead">${intro}</div>
-      </div>
-    </section>
-
-    ${pressKitNews ? `<section id="news" class="band align-left">
-      <div class="section-head"><h2>${escapeHtml(pressKitNews.title)}</h2></div>
-      <div class="press-prose">${pressKitNews.bodyHtml}</div>
-    </section>` : ""}
-
-    <section id="works" class="align-left">
-      <div class="section-head"><p class="kicker">Works</p><h2>Artistic projects</h2></div>
-      <div class="grid">${cardGrid(works)}</div>
-    </section>
-
-    <section id="tech" class="band align-left">
-      <div class="section-head"><p class="kicker">Tech</p><h2>Research & Technologies</h2></div>
-      <div class="grid">${cardGrid(tech)}</div>
-    </section>
-
-    <section id="media" class="align-left">
-      <div class="section-head"><p class="kicker">Medias</p><h2>Videos</h2></div>
-      <div class="media-grid">${media.map((entry) => `<article class="media-card"><h3><a href="${entry.url}">${escapeHtml(entry.title)}</a></h3>${mediaEmbed(entry)}<p>${escapeHtml(entry.body)}</p></article>`).join("")}</div>
-    </section>
-
-    <section id="academic-research" class="band align-left">
-      <div class="section-head"><p class="kicker">Research</p><h2>${escapeHtml(academicResearch.title)}</h2></div>
-      <div class="press-prose">${academicResearch.bodyHtml}</div>
-    </section>
-
-    <section id="teaching-confs" class="align-left">
-      <div class="section-head"><p class="kicker">Resources</p><h2>Teaching / Conferences</h2></div>
-      <div class="press-prose">${teachingConfs.bodyHtml}</div>
-    </section>
-
-    <section id="people" class="band align-left">
-      <div class="section-head"><p class="kicker">ACIDS Team</p><h2>Members</h2></div>
-      ${peopleGrid(team)}
-    </section>
-
-    <section id="links" class="align-left">
-      <div class="section-head"><p class="kicker">Links</p><h2>Socials</h2></div>
-      <div class="links-row links-main">
-        <a href="https://www.instagram.com/acids.paris/" target="_blank" rel="noreferrer">Instagram</a>
-        <a href="https://discord.gg/UJz6NczEj" target="_blank" rel="noreferrer">Discord</a>
-        <span>Youtube</span>
-        <a href="https://github.com/acids-ircam" target="_blank" rel="noreferrer">Github</a>
-      </div>
-    </section>
-  </main>`;
 
   await writeFile(join(distDir, "index.html"), pageShell({
     title: "ACIDS",
     description: site.summary,
-    body,
+    body: `<main class="home">
+    <h1>${escapeHtml(site.tagline)}</h1>
+    ${markdownToHtml(siteBody)}
+  </main>`,
+    sections,
+    site,
   }), "utf8");
 }
+
+// Clicking an entry swaps the right side in place, so the list keeps its scroll
+// position. Every entry is also a real page, so links work without this script.
+const clientScript = `
+const split = document.querySelector(".split");
+const list = document.querySelector(".list");
+let request = 0;
+let listScroll = 0;
+
+const samePath = (link) => link.pathname === location.pathname;
+
+async function show(url) {
+  const current = ++request;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(response.status);
+    const page = new DOMParser().parseFromString(await response.text(), "text/html");
+    if (current !== request) return;
+    const wasSelected = split.dataset.selected === "true";
+    if (!wasSelected) listScroll = window.scrollY;
+    document.title = page.title;
+    document.getElementById("detail").replaceWith(document.adoptNode(page.getElementById("detail")));
+    split.dataset.selected = page.querySelector(".split").dataset.selected;
+    const selected = split.dataset.selected === "true";
+    for (const link of list.querySelectorAll(".entry")) {
+      if (samePath(link)) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    }
+    window.scrollTo(0, selected ? 0 : listScroll);
+    if (selected) document.querySelector("#detail h1").focus({ preventScroll: true });
+  } catch {
+    if (current === request) location.reload();
+  }
+}
+
+if (split) {
+  history.scrollRestoration = "manual";
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest(".entry, .back");
+    if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (samePath(link)) return;
+    history.pushState(null, "", link.href);
+    show(link.href);
+  });
+  window.addEventListener("popstate", () => show(location.href));
+  list.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+}
+
+const buttons = document.querySelectorAll("[data-set-menu]");
+function markMenu() {
+  for (const button of buttons) {
+    button.setAttribute("aria-pressed", String(button.dataset.setMenu === document.documentElement.dataset.menu));
+  }
+}
+for (const button of buttons) {
+  button.addEventListener("click", () => {
+    document.documentElement.dataset.menu = button.dataset.setMenu;
+    localStorage.setItem("menu", button.dataset.setMenu);
+    markMenu();
+  });
+}
+markMenu();
+`;
 
 const FONT_FACES = [
   ["Argentum Sans", "ArgentumSans-Thin.ttf", 100, "normal"],
@@ -549,49 +596,40 @@ const fontFaceCss = FONT_FACES.map(([family, file, weight, style]) => {
 const css = `
 ${fontFaceCss}
 
-/* Available custom families above: "Argentum Sans", "DIN", "DIN Black Alternate",
-   "Decalotype", "Gilroy" (900 only), "Oswald" (400 only), "Bounded" (700 only).
-   Try one by putting it first in --font-body / --font-display below. */
 :root {
   --ink: #050505;
   --muted: #515151;
   --paper: #ffffff;
-  --line: #050505;
   --soft: #f4f4f4;
-  --acid: #b6ff00;
-  --red: #ff4b4b;
-  --orange :rgba(255, 170, 0, 0.85);
-  --grid: rgba(5, 5, 5, 0.035);
-  --grid-strong: rgba(5, 5, 5, 0.055);
+  --rule: 1px solid var(--ink);
+  --pad: 24px;
   --font-body: "Decalotype", "Avenir Next", "Inter", "Helvetica Neue", Arial, sans-serif;
   --font-display: "Oswald", "Avenir Next Condensed", "DIN Condensed", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
 body {
   margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  overflow: hidden;
   color: var(--ink);
-  background:
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px),
-    linear-gradient(0deg, var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, transparent 95px, var(--grid-strong) 96px, transparent 97px),
-    linear-gradient(0deg, transparent 95px, var(--grid-strong) 96px, transparent 97px),
-    var(--paper);
-  background-size: 24px 24px, 24px 24px, 96px 96px, 96px 96px, auto;
-  font-family: var(--font-body);
-  line-height: 1.45;
+  background: var(--paper);
+  font: 400 17px/1.45 var(--font-body);
 }
+h1, h2, h3, p, ul, dl, dd { margin: 0; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; line-height: 1.12; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
 .bg-image {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background-image: url("/assets/images/background-bright.png");
-  background-size: cover;
-  background-position: center center;
-  background-repeat: no-repeat;
+  background: url("/assets/images/background-bright.png") center / cover no-repeat;
   animation: bg-drift 40s ease-in-out infinite alternate;
-  will-change: transform;
 }
 @keyframes bg-drift {
   0% { transform: scale(1.04) translate(0%, 0%); }
@@ -601,330 +639,76 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .bg-image { animation: none; }
 }
-a { color: inherit; text-decoration-thickness: 0.08em; text-underline-offset: 0.18em; }
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.05rem clamp(1rem, 3vw, 2rem);
-  background: color-mix(in srgb, var(--paper) 35%, transparent);
-  border-bottom: 1px solid var(--line);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-}
-.brand {
-font-family: var(--font-body); 
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  text-decoration: none;
-}
-.brand img {
-  
-  width: 4.5rem;
-  height: auto;
-}
-.brand span { font-size: 1.7rem; font-weight: 800; letter-spacing: 0; }
-.main-nav {
-  display: flex;
-  gap: 1.3rem;
-  flex-wrap: wrap;
-  align-items: center;
-  font-size: 1.3rem;
-}
-.nav-item {
-  position: relative;
-}
-.nav-item > a {
-  color: var(--muted);
-  text-decoration: none;
-}
-.nav-item:hover > a,
-.nav-item.active > a {
-  color: var(--orange );
-}
-.submenu {
-  position: absolute;
-  top: calc(100% + 0.55rem);
-  left: 0;
-  z-index: 20;
-  display: none;
-  min-width: 13rem;
-  padding: 0.5rem;
-  background: var(--paper);
-  border: 1px solid var(--ink);
-  font-size: 1.2rem;
-}
-.nav-item:hover .submenu,
-.nav-item:focus-within .submenu {
-  display: grid;
-  gap: 0.2rem;
-}
-.submenu a,
-.submenu span {
-  display: block;
-  padding: 0.35rem 0.45rem;
-  color: var(--ink);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.submenu a:hover {
-  background: var(--acid);
-}
-.submenu span {
-  color: var(--muted);
-}
-main { width: min(1200px, calc(100% - 2rem)); margin: 0 auto; }
-.hero {
-  position: relative;
-  min-height: calc(100vh - 4rem);
-  display: flex;
-  align-items: center;
-  padding: clamp(3rem, 8vw, 6rem) 0;
-  overflow: hidden;
-}
-.hero-copy {
-  width: min(100%, 1040px);
-}
-.hero-title-lockup {
-  display: grid;
-  grid-template-columns: clamp(96px, 13vw, 170px) minmax(0, auto);
-  align-items: center;
-  gap: clamp(1rem, 2.8vw, 2.5rem);
-  margin-bottom: clamp(1.2rem, 3vw, 2.4rem);
-}
-.hero-mark {
-  margin: 0;
-}
-.hero-mark img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.kicker {
-  margin: 0 0 0.8rem;
-  color: var(--orange );
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-h1, h2, h3 { line-height: 1.02; letter-spacing: 0; }
-h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
-h1 {
-  margin: 0;
-  font-size: clamp(5rem, 13vw, 13rem);
-  text-transform: uppercase;
-}
-h2 { margin: 0; font-size: clamp(1.8rem, 4vw, 3.7rem); max-width: none; }
-h3 { margin: 0.5rem 0; font-size: 1.25rem; }
-.lead {
-  max-width: 66ch;
-  margin-left: calc(clamp(96px, 13vw, 170px) + clamp(1rem, 2.8vw, 2.5rem));
-  font-size: clamp(0.98rem, 1.08vw, 1.12rem);
-  color: var(--ink);
-}
-.lead p { margin: 0 0 1rem; }
-section { padding: clamp(3rem, 7vw, 6rem) 0; }
-.band {
-  width: 100vw;
-  margin-left: calc(50% - 50vw);
-  padding-left: max(1rem, calc((100vw - 1200px) / 2));
-  padding-right: max(1rem, calc((100vw - 1200px) / 2));
-  background:
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px),
-    linear-gradient(0deg, var(--grid) 1px, transparent 1px),
-    var(--soft);
-  background-size: 24px 24px, 24px 24px, auto;
-  border-block: 1px solid var(--line);
-}
-.section-head {
-  display: block;
-  margin-bottom: 1.3rem;
-}
-.section-head h2 {
-  white-space: nowrap;
-}
-.align-left .section-head {
-  text-align: left;
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
-  background: transparent;
-  border: 0;
-}
-.grid.compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.card {
-  min-height: 260px;
-  background: var(--paper);
-  border: 1px solid var(--ink);
-  margin: 0 -1px -1px 0;
-}
-.card.featured { background: var(--paper); }
-.card-link {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  padding: 1rem;
-  text-decoration: none;
-}
-.card p { color: var(--muted); margin: 0.6rem 0; }
-.card .meta { color: var(--ink); font-size: 0.86rem; }
-.chips {
-  display: flex;
-  gap: 0.35rem;
-  flex-wrap: wrap;
-  margin-top: auto;
-  padding-top: 1rem;
-}
-.chips span {
-  padding: 0.18rem 0.42rem;
-  color: var(--ink); 
-  border: 1px solid var(--ink);
-  background-color: var(--orange);
-  font-size: 0.76rem;
-}
-.links-row {
-  display: flex;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-  margin-top: 1.25rem;
-}
-.links-row a,
-.links-row span {
-  padding: 0.5rem 0.7rem;
-  border: 1px solid var(--ink);
-  background: var(--paper);
-  text-decoration: none;
-}
-.links-row a:hover { background: var(--acid); }
-.links-row span {
-  color: var(--muted);
-}
-.media-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-}
-.media-card {
-  border-top: 1px solid var(--ink);
-  padding-top: 0.75rem;
-  background:
-    linear-gradient(90deg, transparent 23px, var(--grid) 24px),
-    linear-gradient(0deg, transparent 23px, var(--grid) 24px);
-  background-size: 24px 24px;
-}
-.youtube-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
-  padding: 0;
-}
-.youtube-grid::before { display: none; }
-.youtube-grid iframe,
-.youtube-embed {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  border: 1px solid var(--ink);
-  background: #000;
-}
-video {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #111;
-  display: block;
-  border: 1px solid var(--ink);
-}
-.detail {
-  max-width: 860px;
-  padding: clamp(3rem, 7vw, 6rem) 0;
-}
-.detail h1 { max-width: 14ch; font-size: clamp(3rem, 8vw, 7rem); }
-.back { display: inline-block; margin-bottom: 2rem; color: var(--muted); }
-.detail .lead {
-  max-width: 100%;
-  margin-left: 0;
-}
-.detail .meta {
-  margin: 0.4rem 0 0;
-  color: var(--muted);
-}
-.detail .chips {
-  margin-top: 0.8rem;
-  padding-top: 0;
-}
-.prose {
-  margin-top: 0.5rem;
-  padding: clamp(1.5rem, 3.5vw, 3rem) 0;
-  font-size: 1.08rem;
-}
-.prose p { max-width: 68ch; }
-.prose p:last-child { margin-bottom: 0; }
-.media-link { display: inline-block; margin-top: 1rem; word-break: break-word; }
-.press-prose {
-  max-width: 760px;
-  font-size: 1.06rem;
-}
-.press-prose h2,
-.press-prose h3 {
-  margin: 1.6rem 0 0.5rem;
-  font-family: var(--font-body);
-  font-size: 1rem;
-}
-.press-prose p {
-  margin: 0 0 1rem;
-}
-.press-prose a {
-  color: var(--orange );
-}
-.people-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
-}
-.person-card {
-  min-height: 0;
-  margin: 0 -1px -1px 0;
-  background: var(--paper);
-  border: 1px solid var(--ink);
-}
-.person-copy {
-  min-width: 0;
-  padding: 1rem;
-}
-.person-copy h3 {
-  margin-top: 0;
-}
-.person-copy .meta,
-.person-bio p {
-  color: var(--muted);
-  margin: 0 0 0.75rem;
-}
-.person-card .links-row {
-  margin-top: 0.9rem;
-}
-.person-card .links-row a {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
 
+/* Menu: "side" or "top", set by "menu" in content/site.md */
+[data-menu="side"] body { grid-template: minmax(0, 1fr) / 190px minmax(0, 1fr); }
+[data-menu="top"] body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+.menu { display: flex; background: var(--paper); }
+[data-menu="side"] .menu { flex-direction: column; gap: 40px; padding: var(--pad); border-right: var(--rule); overflow-y: auto; }
+[data-menu="top"] .menu { align-items: center; gap: 40px; padding: 14px var(--pad); border-bottom: var(--rule); }
+.brand { display: flex; align-items: center; gap: 12px; font: 400 26px/1 var(--font-display); letter-spacing: 0.08em; text-decoration: none; }
+.brand img { display: block; height: 26px; }
+.menu nav { display: flex; font: 400 18px/1.2 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; }
+[data-menu="side"] .menu nav { flex-direction: column; align-items: flex-start; gap: 12px; }
+[data-menu="top"] .menu nav { gap: 26px; }
+.menu nav a { padding-bottom: 2px; text-decoration: none; border-bottom: 1px solid transparent; }
+.menu nav a:hover, .menu nav a[aria-current] { border-bottom-color: var(--ink); }
+.menu-switch { display: flex; }
+[data-menu="side"] .menu-switch { margin-top: auto; }
+[data-menu="top"] .menu-switch { margin-left: auto; }
+.menu-switch button { padding: 6px 10px; border: var(--rule); background: var(--paper); color: var(--ink); font: 600 11px/1 var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+.menu-switch button + button { border-left: 0; }
+.menu-switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+/* List on the left, selected entry on the right */
+.split { display: grid; grid-template: minmax(0, 1fr) / minmax(300px, 5fr) 8fr; min-height: 0; }
+.list { overflow-y: auto; background: var(--paper); border-right: var(--rule); }
+.list ul { padding: 0; list-style: none; }
+.list li { border-bottom: var(--rule); }
+.entry { display: block; padding: 16px var(--pad) 18px; text-decoration: none; }
+.entry:hover { background: var(--soft); }
+.entry[aria-current] { background: var(--ink); color: var(--paper); }
+.entry:focus-visible { outline-offset: -4px; }
+.entry[aria-current]:focus-visible { outline-color: var(--paper); }
+.entry h2 { font-size: 23px; }
+.subtitle { margin-top: 4px; font-size: 15px; }
+.tag { font: 400 13px/1.4 var(--font-mono); white-space: nowrap; }
+.summary { margin-top: 6px; color: var(--muted); line-height: 1.35; }
+.entry[aria-current] .summary { color: inherit; }
+
+.detail { overflow-y: auto; }
+[data-selected="true"] .detail { background: var(--paper); }
+.detail article { max-width: 860px; padding: var(--pad) clamp(24px, 3vw, 48px) 64px; }
+.detail h1 { font-size: clamp(34px, 3.6vw, 56px); outline: none; overflow-wrap: break-word; }
+.detail header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 20px; }
+.back { display: none; }
+.facts { margin-bottom: 28px; border-bottom: var(--rule); }
+.facts div { display: grid; grid-template-columns: 90px 1fr; align-items: baseline; padding: 7px 0; border-top: var(--rule); }
+.facts dt { color: var(--muted); font-size: 15px; }
+.detail iframe, .detail video { display: block; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 20px; border: var(--rule); background: #000; }
+.prose { max-width: 66ch; overflow-wrap: break-word; }
+.prose > * + *, .home p + p { margin-top: 1em; }
+.prose ul { padding-left: 1.2em; }
+.links-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.links-row a { max-width: 100%; padding: 8px 12px; border: var(--rule); text-decoration: none; overflow-wrap: anywhere; line-height: 1.2; }
+.links-row a:hover { background: var(--ink); color: var(--paper); }
+
+.home { overflow-y: auto; padding: clamp(24px, 9vh, 96px) clamp(24px, 6vw, 96px); }
+.home h1 { margin-bottom: 28px; font-size: clamp(72px, 11vw, 160px); line-height: 1; }
+.home p { max-width: 62ch; font-size: 18px; }
+
+/* Phone: the menu is always on top; the list, then the entry full screen */
 @media (max-width: 860px) {
-  .topbar { position: static; align-items: flex-start; flex-direction: column; }
-  .submenu { position: static; margin-top: 0.35rem; }
-  .hero { min-height: auto; }
-  .hero-title-lockup { grid-template-columns: clamp(72px, 22vw, 120px) minmax(0, auto); }
-  h1 { font-size: clamp(4rem, 24vw, 7rem); }
-  .lead { margin-left: 0; }
-  .section-head { display: block; }
-  .grid, .grid.compact, .media-grid, .people-grid { grid-template-columns: 1fr; }
-  .youtube-grid { grid-template-columns: 1fr; }
-  .card { min-height: auto; }
+  :root { --pad: 18px; }
+  body, [data-menu] body { display: block; height: auto; min-height: 100vh; overflow: visible; }
+  [data-menu] .menu { flex-direction: column; align-items: stretch; gap: 14px; padding: 14px var(--pad); border-right: 0; border-bottom: var(--rule); }
+  [data-menu] .menu nav { flex-direction: row; flex-wrap: wrap; gap: 8px 14px; font-size: 16px; }
+  .menu-switch { display: none; }
+  .split { display: block; }
+  .list { border-right: 0; }
+  [data-selected="true"] .list, [data-selected="false"] .detail { display: none; }
+  .detail article { padding: var(--pad) var(--pad) 48px; }
+  .back { display: inline-block; margin-bottom: 18px; }
 }
 `;
 
