@@ -50,97 +50,55 @@ function measure() {
   const height = settings.scroll === "on" ? Math.max(view, host.querySelector("article")?.offsetHeight || 0) : view;
   layout = { width: area, height, cell, ratio: Math.min(devicePixelRatio, 2) };
   squares.style.setProperty("--height", `${height}px`);
+  layout.text = textBoxes();
 }
 
 function draw(canvas) {
-  const { width, height, cell, ratio } = layout;
+  const { width, height, cell, ratio, text } = layout;
   canvas.width = Math.round(width * ratio);
   canvas.height = Math.round(height * ratio);
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
   const context = canvas.getContext("2d");
   context.imageSmoothingQuality = "high"; // resizing the canvas resets it
-  canvas.columns = Math.ceil(width / cell);
-  canvas.rows = Math.ceil(height / cell + 0.5);
-  for (let index = 0; index < canvas.columns * canvas.rows; index += 1) drawTile(canvas, index, tileAt(canvas, index));
-}
-
-// The tile in a position: the section's arrangement, unless it has morphed since.
-function tileAt(canvas, index) {
-  return canvas.morphed.get(index) ?? canvas.order[index % TILES.length];
-}
-
-function drawTile(canvas, index, tile, opacity = 1, blend = "source-over") {
-  const { cell, ratio } = layout;
-  const edge = (position) => Math.round(position * cell * ratio);
-  const column = index % canvas.columns;
-  const row = Math.floor(index / canvas.columns);
-  const x = edge(column);
-  const y = edge(row - 0.5);
-  const [sx, sy, width, height] = TILES[tile];
-  const context = canvas.getContext("2d");
-  context.globalAlpha = opacity;
-  context.globalCompositeOperation = blend;
-  if (blend === "source-over") {
-    context.drawImage(image, sx, sy, width, height, x, y, edge(column + 1) - x, edge(row + 0.5) - y);
-  } else { // darken the pattern only, not the grid lines around it
-    context.drawImage(image, sx + 6, sy + 6, width - 12, height - 12, x + 3 * ratio, y + 3 * ratio, edge(column + 1) - x - 6 * ratio, edge(row + 0.5) - y - 6 * ratio);
+  const edge = (index) => Math.round(index * cell * ratio);
+  const columns = Math.ceil(width / cell);
+  const rows = Math.ceil(height / cell + 0.5);
+  const line = 2 * ratio;
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const tile = TILES[canvas.order[(row * columns + column) % TILES.length]];
+      const x = edge(column);
+      const y = edge(row - 0.5);
+      const right = edge(column + 1);
+      const bottom = edge(row + 0.5);
+      context.drawImage(image, ...tile, x, y, right - x, bottom - y);
+      // Main page: fade the squares behind the text, but keep their grid lines.
+      if (canvas.section === "home" && text.some((box) => (
+        box.left * ratio < right && box.right * ratio > x && box.top * ratio < bottom && box.bottom * ratio > y
+      ))) {
+        context.fillStyle = `rgb(255 255 255 / ${settings.lighten}%)`;
+        context.fillRect(x + line, y + line, right - x - line, bottom - y - line);
+      }
+    }
   }
-  context.globalAlpha = 1;
-  context.globalCompositeOperation = "source-over";
 }
 
-// Main page only: random squares slowly turn into other ones, darkening on the
-// way so that the movement shows. "morph_ms" is how long one square takes.
-const MORPH_SHARE = 0.25; // part of the squares changing at any time
-let blank = []; // nearly empty tiles
-let inked = []; // tiles with a visible pattern
-
-function sortTiles() {
-  const context = new OffscreenCanvas(24, 24).getContext("2d", { willReadFrequently: true });
-  TILES.forEach(([x, y, width, height], index) => {
-    context.drawImage(image, x + 8, y + 8, width - 16, height - 16, 0, 0, 24, 24); // without the grid lines
-    const pixels = context.getImageData(0, 0, 24, 24).data;
-    let ink = 0;
-    for (let i = 0; i < pixels.length; i += 4) ink += 255 - pixels[i];
-    (ink / 576 < 2 ? blank : inked).push(index);
+// Where the main page's text is, relative to the squares.
+function textBoxes() {
+  const origin = squares.getBoundingClientRect();
+  return [...document.querySelectorAll(".home article > *")].map((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const box = range.getBoundingClientRect();
+    const fixed = settings.scroll !== "on"; // the text moves over the squares: cover the full height
+    return {
+      left: Math.round(box.left - origin.left),
+      right: Math.round(box.right - origin.left),
+      top: fixed ? 0 : Math.round(box.top - origin.top),
+      bottom: fixed ? layout.height : Math.round(box.bottom - origin.top),
+    };
   });
-}
-
-function morph(canvas) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  const active = new Map();
-  let nextStart = 0;
-  const frame = (now) => {
-    if (canvas !== squares.lastElementChild) return; // left the main page
-    if (now >= nextStart) {
-      const index = Math.floor(Math.random() * canvas.columns * canvas.rows);
-      const from = tileAt(canvas, index);
-      // Empty squares fill in and most filled ones empty out, so the page keeps its balance.
-      const to = pick(blank.includes(from) || Math.random() < 0.6 ? inked : blank);
-      if (!active.has(index) && to !== from) active.set(index, { from, to, start: now, duration: Number(settings.morph) });
-      const interval = Number(settings.morph) / (canvas.columns * canvas.rows * MORPH_SHARE);
-      nextStart = now + interval * (0.5 + Math.random());
-    }
-    for (const [index, { from, to, start, duration }] of active) {
-      const time = Math.min(1, (now - start) / duration);
-      drawTile(canvas, index, from);
-      const mix = time * time * (3 - 2 * time);
-      const dark = Math.sin(Math.PI * time);
-      drawTile(canvas, index, to, mix);
-      for (let pass = 0; pass < 2 && time < 1; pass += 1) {
-        drawTile(canvas, index, from, dark * (1 - mix), "multiply");
-        drawTile(canvas, index, to, dark * mix, "multiply");
-      }
-      if (time === 1) {
-        canvas.morphed.set(index, to);
-        active.delete(index);
-      }
-    }
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
 }
 
 function drawnLine(name, parts) {
@@ -202,17 +160,14 @@ function update(change = () => {}) {
   const next = document.createElement("canvas");
   next.section = section;
   next.order = arrangement(section);
-  next.morphed = new Map();
   draw(next);
   squares.append(next);
-  if (section === "home") morph(next);
   const fade = next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Number(settings.fade), easing: "ease-in-out" });
   fade.onfinish = () => old.forEach((canvas) => canvas.remove());
 }
 
 mount();
 image.onload = () => {
-  sortTiles();
   // Strips of the image's own grid lines, for the "drawn" separation lines.
   drawnLine("v1", [[1517, 1501, 2, 1493], [1517, 2997, 2, 1537]]);
   drawnLine("v2", [[1216, 2997, 2, 1537], [1218, 1501, 2, 1493]]);
@@ -287,7 +242,7 @@ document.addEventListener("click", (event) => {
 addEventListener("popstate", () => show(location.href));
 document.querySelector(".entry[aria-current]")?.scrollIntoView({ block: "nearest" });
 
-/* ---------- Local preview only: switches for the menu, lines, scrolling and speeds ---------- */
+/* ---------- Local preview only: switches for the menu, lines, scrolling, fade and lightness ---------- */
 
 const buttons = document.querySelectorAll("[data-set]");
 function markButtons() {
@@ -309,12 +264,13 @@ markButtons();
 for (const slider of document.querySelectorAll("[data-slider]")) {
   const key = slider.dataset.slider;
   const label = slider.parentElement.querySelector("output");
-  const showValue = () => { label.textContent = key === "morph" ? `${settings[key] / 1000} s` : `${settings[key]} ms`; };
+  const showValue = () => { label.textContent = `${settings[key]}${slider.dataset.unit}`; };
   slider.value = settings[key];
   slider.addEventListener("input", () => {
     settings[key] = slider.value;
     localStorage.setItem(key, slider.value);
     showValue();
+    if (key === "lighten") update();
   });
   showValue();
 }
