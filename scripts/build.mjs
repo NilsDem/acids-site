@@ -602,6 +602,9 @@ ${fontFaceCss}
   --soft: #f4f4f4;
   --rule: 1px solid var(--ink);
   --pad: 24px;
+  --menu-width: 0px;
+  --list-width: max(300px, (100vw - var(--menu-width)) * 5 / 13);
+  --divider: calc(var(--menu-width) + var(--list-width));
   --font-body: "Decalotype", "Avenir Next", "Inter", "Helvetica Neue", Arial, sans-serif;
   --font-display: "Oswald", "Avenir Next Condensed", "DIN Condensed", "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -623,24 +626,31 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; line-height: 1.
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
+/* The background is sized and placed so that the vertical grid line in the middle
+   of the image (x = 1518 of 3012px) sits exactly on the list / entry divider. */
 .bg-image {
+  --line: 0.50398;
+  --width: max(var(--divider) / var(--line), (100vw - var(--divider)) / (1 - var(--line)));
   position: fixed;
-  inset: 0;
+  inset: -20px 0;
   z-index: -1;
-  background: url("/assets/images/background-bright.png") center / cover no-repeat;
+  background: url("/assets/images/background-bright.png") no-repeat;
+  background-size: var(--width) auto;
+  background-position: calc(var(--divider) - 0.5px - var(--width) * var(--line)) center;
   animation: bg-drift 40s ease-in-out infinite alternate;
 }
+/* Vertical only, so the grid stays on the divider. */
 @keyframes bg-drift {
-  0% { transform: scale(1.04) translate(0%, 0%); }
-  50% { transform: scale(1.05) translate(-0.8%, 0.6%); }
-  100% { transform: scale(1.04) translate(0.7%, -0.5%); }
+  from { transform: translateY(-10px); }
+  to { transform: translateY(10px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .bg-image { animation: none; }
 }
 
 /* Menu: "side" or "top", set by "menu" in content/site.md */
-[data-menu="side"] body { grid-template: minmax(0, 1fr) / 116px minmax(0, 1fr); }
+[data-menu="side"] { --menu-width: 116px; }
+[data-menu="side"] body { grid-template: minmax(0, 1fr) / var(--menu-width) minmax(0, 1fr); }
 [data-menu="top"] body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
 .menu { display: flex; background: var(--paper); }
 [data-menu="side"] .menu { flex-direction: column; gap: 36px; padding: var(--pad) 18px; border-right: var(--rule); overflow-y: auto; }
@@ -661,7 +671,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .menu-switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 
 /* List on the left; the right side only appears once an entry is selected */
-.split { display: grid; grid-template: minmax(0, 1fr) / minmax(300px, 5fr) 8fr; min-height: 0; }
+.split { display: grid; grid-template: minmax(0, 1fr) / var(--list-width) minmax(0, 1fr); min-height: 0; }
 .list { overflow-y: auto; }
 [data-selected="true"] .list { border-right: var(--rule); }
 .list ul { padding: var(--pad); list-style: none; }
@@ -696,6 +706,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 /* Phone: the menu is always on top; the list, then the entry full screen */
 @media (max-width: 860px) {
   :root { --pad: 18px; }
+  .bg-image { background-position: center; background-size: cover; }
   body, [data-menu] body { display: block; height: auto; min-height: 100vh; overflow: visible; }
   [data-menu] .menu { flex-direction: column; align-items: stretch; gap: 14px; padding: 14px var(--pad); border-right: 0; border-bottom: var(--rule); }
   [data-menu] .menu nav { flex-direction: row; flex-wrap: wrap; gap: 8px 14px; font-size: 16px; }
