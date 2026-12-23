@@ -11,7 +11,7 @@
     type: "Shown next to the title, like [tool] or [hardware].",
     logo: "Shown in the top right corner of the page.",
     images: "Shown full width after the text, in this order.",
-    videos: "A YouTube or Vimeo address (or embed code), or the path of an .mp4.",
+    videos: "A YouTube or Vimeo address (or embed code), or an .mp4 file up to 50 MB.",
     links: "Name, then address.",
   };
   // Papers use the same fields under other names.
@@ -143,7 +143,11 @@
     if (name === "date") return dates();
     if (name === "category") return choice(name, state.groups, values.category, (value) => value);
     if (name === "position") return choice(name, Array.from({ length: state.count }, (_, index) => [index + 1, index + 1]), values.position, Number);
-    if (name === "videos") return rows(name, "Add a video", "", (value, set) => [input("https://youtu.be/…", value, set)]);
+    if (name === "videos") {
+      const set = rows(name, "Add a video link", "", (value, change) => [input("https://youtu.be/…", value, change)]);
+      set.lastElementChild.before(" ", videoFile());
+      return set;
+    }
     if (name === "links") {
       return rows(name, "Add a link", { label: "", url: "" }, (link) => [
         input("Name", link.label, (value) => { link.label = value; }, "label"),
@@ -162,6 +166,29 @@
 
   function input(placeholder, value, set, className = "") {
     return el("input", { placeholder, value, className, ariaLabel: placeholder, oninput: (event) => { set(event.target.value); changed(); } });
+  }
+
+  // A video from this computer: stored right away, then listed by its path.
+  function videoFile() {
+    const target = state;
+    const pick = el("input", { type: "file", accept: "video/mp4", hidden: true, onchange: async () => {
+      const [file] = pick.files;
+      if (!file) return;
+      try {
+        if (file.type !== "video/mp4") throw new Error(`${file.name} is not an .mp4 video.`);
+        if (file.size > 50e6) throw new Error(`${file.name} is over 50 MB. Shrink it first, or put it on YouTube or Vimeo.`);
+        say(`Adding ${file.name}…`);
+        const query = new URLSearchParams({ section: target.section, name: file.name });
+        const { path } = await request(`/api/video?${query}`, { method: "POST", headers: { "content-type": "video/mp4" }, body: file });
+        if (state !== target) return;
+        target.values.videos.push(path);
+        changed();
+        render();
+      } catch (error) {
+        if (state === target) say(error.message, true);
+      }
+    } });
+    return el("span", {}, el("button", { type: "button", onclick: () => pick.click() }, "+ Add a video file"), pick);
   }
 
   function choice(name, options, value, convert) {

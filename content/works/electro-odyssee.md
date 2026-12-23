@@ -11,6 +11,8 @@ summary: Live performance for IRCAM Electro Odyssée.
 files:
   - https://youtu.be/3QmsZQ3zNss
   - https://youtu.be/9yIq9SgOn9U
+  - /assets/site/phantasia-extract-1.mp4
+  - /assets/site/phantasia-extract-2.mp4
 ---
 
 Molécule is a french composer and producer known for crafting immersive electronic works shaped by extreme environments and field recordings.

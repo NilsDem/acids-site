@@ -57,6 +57,6 @@ Then open `http://localhost:4173`. It rebuilds when a file in `content/` changes
 
 The preview has an **Edit** button, which is never part of the published site. With it on, entries open as a form, "+ New entry" adds one, drafts are listed and the display options are shown. Saving (Cmd + S) writes the Markdown file in `content/`, so changes still have to be committed. **Delete** removes that file, after asking; a file that was committed can be brought back with git.
 
-- `images` are shown full width after the text; `logo` (technologies) in the top right corner. They are shrunk and stored in `assets/entries/`. Removing one from an entry leaves its file there.
+- `images` are shown full width after the text; `logo` (technologies) in the top right corner. They are shrunk and stored in `assets/entries/`, as are `.mp4` videos added there (50 MB at most, not shrunk). Removing one from an entry leaves its file there.
 - `draft: true` keeps an entry off the published site.
 - The order of technologies and team members is `tech_order` and `team_order` in `content/site.md`.

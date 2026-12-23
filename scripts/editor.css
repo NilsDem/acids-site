@@ -40,3 +40,5 @@ html:not([data-edit="on"]) :is(.menu-switch > :not(.edit-toggle), .draft) { disp
 .editor .drop:hover, .editor .drop.over { border-color: var(--ink); background: var(--soft); }
 .editor .drop:focus-within { outline: 2px solid var(--ink); }
 .editor .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.editor input[type="file"][hidden] { display: none; }
+.editor [data-rows="videos"] span button { margin-left: 4px; }

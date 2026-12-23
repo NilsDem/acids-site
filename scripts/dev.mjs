@@ -267,24 +267,41 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
 
   /* ---------- Server ---------- */
 
-  async function readBody(request) {
+  async function readBody(request, limit, message) {
     const chunks = [];
     let size = 0;
     for await (const chunk of request) {
       size += chunk.length;
-      if (size > 80e6) throw fail(413, "These images are too big to save together.");
+      if (size > limit) throw fail(413, message);
       chunks.push(chunk);
     }
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return Buffer.concat(chunks);
+  }
+
+  // Stores a video at once and answers with its path; the entry itself is saved separately.
+  async function saveVideo(request, params) {
+    const section = params.get("section");
+    entryPath(section, "new"); // checks the section
+    const bytes = await readBody(request, 50e6, "This video is over 50 MB. Shrink it first, or put it on YouTube or Vimeo.");
+    if (bytes.toString("latin1", 4, 8) !== "ftyp") throw fail(400, "This is not an .mp4 video.");
+    const name = slugify(String(params.get("name")).replace(/\.\w+$/, "")) || "video";
+    const path = `/assets/entries/${section}/videos/${name}-${createHash("sha1").update(bytes).digest("hex").slice(0, 6)}.mp4`;
+    await mkdir(join(root, "assets/entries", section, "videos"), { recursive: true });
+    await writeFile(join(root, path), bytes);
+    return { path };
   }
 
   async function api(request, response, url) {
     let result;
-    if (request.method === "GET") {
+    const sameSite = request.headers.origin === `http://${request.headers.host}`;
+    if (url.pathname === "/api/video" && request.method === "POST" && request.headers["content-type"] === "video/mp4" && sameSite) {
+      result = await saveVideo(request, url.searchParams);
+    } else if (url.pathname !== "/api/entry") {
+      throw fail(404, "Not found");
+    } else if (request.method === "GET") {
       result = await readEntry(url.searchParams.get("section"), url.searchParams.get("slug") || null);
-    } else if (["POST", "DELETE"].includes(request.method) && request.headers["content-type"] === "application/json"
-      && request.headers.origin === `http://${request.headers.host}`) {
-      const body = await readBody(request);
+    } else if (["POST", "DELETE"].includes(request.method) && request.headers["content-type"] === "application/json" && sameSite) {
+      const body = JSON.parse(await readBody(request, 80e6, "These images are too big to save together."));
       result = await (request.method === "DELETE" ? deleteEntry : saveEntry)(body);
     } else {
       throw fail(403, "Not allowed.");
@@ -323,7 +340,7 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
     try {
       // Only this computer, and only pages served from here.
       if (![`localhost:${PORT}`, `127.0.0.1:${PORT}`].includes(request.headers.host)) throw fail(403, "Not allowed.");
-      await (url.pathname === "/api/entry" ? api : file)(request, response, url);
+      await (url.pathname.startsWith("/api/") ? api : file)(request, response, url);
     } catch (error) {
       if (!error.status) console.error(error);
       if (response.headersSent) return response.destroy();

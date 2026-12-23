@@ -395,24 +395,6 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
 }
 
 async function copyAssets() {
-  const assets = [
-    "site/demo_after_drums.mp4",
-    "site/demo_after_midi.mp4",
-  ];
-
-  for (const asset of assets) {
-    const source = join(root, "assets", asset);
-
-    try {
-      await stat(source);
-      const target = join(distDir, "assets", asset);
-      await mkdir(dirname(target), { recursive: true });
-      await copyFile(source, target);
-    } catch {
-      // Optional exported assets may be missing on another machine.
-    }
-  }
-
   const logoSource = join(root, "assets/logo/acids-logo-transparent.png");
   try {
     await stat(logoSource);
@@ -445,15 +427,15 @@ async function copyAssets() {
   }
 }
 
-// Only the images that a page shows.
-async function copyEntryImages(entries) {
-  for (const path of new Set(entries.flatMap(({ logo, images }) => [logo, images].flat()).filter(Boolean))) {
+// Only the images and local videos that a page shows.
+async function copyEntryFiles(entries) {
+  for (const path of new Set(entries.flatMap(({ logo, images, media, files }) => [logo, images, media, files].flat()).filter(Boolean))) {
     if (!path.startsWith("/assets/")) continue;
     try {
       await mkdir(dirname(join(distDir, path)), { recursive: true });
       await copyFile(join(root, path), join(distDir, path));
     } catch {
-      console.warn(`Image not found: ${path}`);
+      console.warn(`File not found: ${path}`);
     }
   }
 }
@@ -475,7 +457,7 @@ async function build() {
   }
 
   await copyAssets();
-  await copyEntryImages(sections.flatMap((section) => section.entries));
+  await copyEntryFiles(sections.flatMap((section) => section.entries));
   if (preview) for (const file of ["editor.js", "editor.css"]) await copyFile(join(root, "scripts", file), join(distDir, file));
   await writeFile(join(distDir, "styles.css"), css, "utf8");
   await copyFile(join(root, "scripts/site.js"), join(distDir, "site.js"));
