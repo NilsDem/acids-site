@@ -237,9 +237,7 @@ function plainText(markdown = "") {
 }
 
 // One sentence for the lists: the summary, a role, or the first sentence of the text.
-// Papers show where they were published instead.
 function summaryOf(entry) {
-  if (entry.section === "research") return entry.summary || entry.place || "";
   if (entry.summary || entry.role) return entry.summary || entry.role;
   const firstLine = plainText(entry.body).split(/\n/)[0] || "";
   return /^.*?[.!?](?=\s|$)/.exec(firstLine)?.[0] || firstLine;
@@ -252,7 +250,8 @@ function tag(entry) {
 }
 
 function listItem(entry, selected) {
-  const summary = summaryOf(entry);
+  // Papers show where they were published, rather than the start of the abstract.
+  const summary = entry.section === "research" ? entry.summary || entry.place : summaryOf(entry);
   const credit = entry.composer && [entry.composer, formatDate(entry.date, { short: true })].filter(Boolean).join(", ");
   return `<li${entry.draft ? ' class="draft"' : ""}>
         <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${tag(entry) && `&nbsp;${tag(entry)}`}</h2>
