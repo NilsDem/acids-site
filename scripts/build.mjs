@@ -282,24 +282,26 @@ function listItem(entry, selected) {
 }
 
 function facts(entry) {
-  const list = (value) => (Array.isArray(value) ? value.join(", ") : value);
+  const place = [entry.place, entry.location].filter(Boolean).join(", ");
   const rows = [
-    ["Artist", entry.composer],
-    ["Date", formatDate(entry.date)],
-    ["Place", [entry.place, entry.location].filter(Boolean).join(", ")],
-    ["Role", entry.role],
-    ["Tech", list(entry.technologies || entry.tool)],
+    ["who", entry.composer || entry.role],
+    ["when", formatDate(entry.date)],
+    ["where", place],
   ].filter(([, value]) => value);
   if (!rows.length) return "";
-  return `<dl class="facts">${rows
-    .map(([label, value]) => `<div><dt>${label}:</dt> <dd>${escapeHtml(value)}</dd></div>`)
-    .join("")}</dl>`;
+  return `<div class="facts">${rows.map(([name, value]) => `<p class="${name}">${escapeHtml(value)}</p>`).join("")}</div>`;
 }
 
 // Many texts open with a "# Title by ..." heading that repeats the page title.
 function bodyWithoutTitle(entry) {
   const [first, ...rest] = entry.body.split(/\r?\n/);
   return /^#\s/.test(first) && first.toLowerCase().includes(entry.title.toLowerCase()) ? rest.join("\n") : entry.body;
+}
+
+// Justified text stretches badly around a written-out web address: keep those paragraphs left-aligned.
+function proseHtml(entry) {
+  return markdownToHtml(bodyWithoutTitle(entry)).replace(/<p>(.*?)<\/p>/gs, (paragraph, inner) =>
+    /https?:\/\//.test(inner.replace(/<[^>]*>/g, "")) ? `<p class="ragged">${inner}</p>` : paragraph);
 }
 
 function detail(entry, section) {
@@ -310,7 +312,7 @@ function detail(entry, section) {
         ${tag(entry)}
       </header>
       ${facts(entry)}
-      <div class="prose">${markdownToHtml(bodyWithoutTitle(entry))}</div>
+      <div class="prose">${proseHtml(entry)}</div>
       ${mediaEmbed(entry)}
       ${youtubeEmbeds(entry)}
       ${linkList(entry.links || nonYouTubeLinks(entry.files))}
@@ -650,11 +652,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .detail h1 { font-size: clamp(34px, 3.6vw, 56px); outline: none; overflow-wrap: break-word; }
 .detail header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 20px; }
 .back { display: none; }
-.facts { margin-bottom: 28px; line-height: 1.5; }
-.facts dt, .facts dd { display: inline; }
-.facts dt { color: var(--muted); }
+.facts { margin-bottom: 28px; color: var(--muted); line-height: 1.45; }
+.facts .who { margin-bottom: 4px; color: var(--ink); font-size: 21px; line-height: 1.3; }
 .detail iframe, .detail video { display: block; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 20px; border: var(--rule); background: #000; }
-.prose { max-width: 66ch; overflow-wrap: break-word; }
+.prose { max-width: 66ch; overflow-wrap: break-word; text-align: justify; -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 8 4 4; }
+.prose .ragged { text-align: left; }
 .prose > * + *, .home p + p { margin-top: 1em; }
 .prose ul { padding-left: 1.2em; }
 .prose:not(:empty) + :is(iframe, video, .youtube-grid, .media-link) { margin-top: 28px; }
