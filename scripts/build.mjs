@@ -236,14 +236,14 @@ function youtubeEmbeds(entry) {
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-// "2026-03-25" -> "25 March 2026" (or "March 2026" when short), "A to B" -> "A – B".
+// "2026-03-25" -> "25 March 2026" (or "Mar 2026" when short), "A to B" -> "A – B".
 function formatDate(value, { short = false } = {}) {
   if (!value) return "";
   const parts = String(value).split(/\s+to\s+/).map((part) => {
     const match = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(part.trim());
     if (!match) return { text: part.trim() };
     const [, year, month, day] = match;
-    const dayMonth = [!short && day ? Number(day) : "", MONTHS[Number(month) - 1]].filter(Boolean).join(" ");
+    const dayMonth = [!short && day ? Number(day) : "", short ? MONTHS[Number(month) - 1].slice(0, 3) : MONTHS[Number(month) - 1]].filter(Boolean).join(" ");
     return { year, dayMonth, text: `${dayMonth} ${year}` };
   });
   const [from, to] = parts;
@@ -273,10 +273,9 @@ function tag(entry) {
 
 function listItem(entry, selected) {
   const summary = summaryOf(entry);
-  const date = entry.date && `<span class="tag">${escapeHtml(formatDate(entry.date, { short: true }))}</span>`;
-  const notes = [date, tag(entry)].filter(Boolean).map((note) => `&nbsp;${note}`).join("");
+  const date = entry.date ? `<span class="tag date">${escapeHtml(formatDate(entry.date, { short: true }))}</span>` : "";
   return `<li>
-        <h2><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${notes}</h2>
+        <h2><span><a class="entry" href="/${entry.url}"${selected ? ' aria-current="true"' : ""}>${escapeHtml(entry.title)}</a>${tag(entry) && `&nbsp;${tag(entry)}`}</span>${date}</h2>
         ${summary ? `<p class="summary">${escapeHtml(summary)}</p>` : ""}
       </li>`;
 }
@@ -633,7 +632,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .list { overflow-y: auto; background: var(--rule-v); }
 .list ul { padding: var(--pad); list-style: none; }
 .list li + li { margin-top: 30px; }
-.list h2 { font-size: 23px; }
+.list h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 23px; }
+.date { color: var(--muted); }
 .entry { text-decoration: none; }
 .entry:hover, .entry[aria-current] { text-decoration: underline; }
 .tag { font: 400 13px/1.4 var(--font-mono); white-space: nowrap; }
