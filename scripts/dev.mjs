@@ -19,7 +19,7 @@ const IMAGE_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/svg+xml": 
 // What the editor shows for each section, in order.
 const FIELDS = {
   works: ["title", "composer", "date", "place", "location", "summary", "body", "images", "videos", "links", "draft"],
-  tech: ["title", "type", "logo", "summary", "body", "videos", "links", "position", "draft"],
+  tech: ["title", "type", "logo", "summary", "body", "images", "videos", "links", "position", "draft"],
   research: ["title", "category", "composer", "date", "place", "location", "summary", "body", "videos", "links", "draft"],
   resources: ["title", "category", "date", "summary", "body", "videos", "links", "draft"],
   news: ["title", "date", "place", "location", "summary", "body", "images", "videos", "links", "draft"],
