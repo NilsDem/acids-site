@@ -2,5 +2,7 @@
   { "id": "tb303_v4_beta0p02", "name": "TB-303" },
   { "id": "slakh_to_guitar_cycle2", "name": "Guitar" },
   { "id": "slakh_to_violin_cycle2", "name": "Violin" },
-  { "id": "drums_to_darbouka_cycle2", "name": "Darbouka" }
+  { "id": "drums_to_darbouka_cycle2", "name": "Darbouka" },
+  { "id": "electricity", "name": "Electricity" },
+  { "id": "water", "name": "Water" }
 ]
