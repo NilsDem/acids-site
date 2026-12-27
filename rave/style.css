@@ -36,26 +36,24 @@
 .sec { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; border-top: var(--line); }
 .sec canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .sec .tag { position: absolute; right: 6px; bottom: 4px; max-width: 90%; padding: 0 3px; overflow: hidden; background: rgb(255 255 255 / 80%); text-overflow: ellipsis; pointer-events: none; }
-.wave { flex-grow: 2; }
-.spectrum { flex-grow: 3; }
+/* Same height, so that their top edges line up */
+.spectrum, .latents { flex: 0 0 max(196px, 45%); }
 .row { display: flex; flex: 0 0 100px; border-top: var(--line); }
 .row .sec { border-top: 0; }
+.cell:first-child, .cell + .cell { flex: 1; }
+.cell:first-child { border-left: 0; }
 .cell { display: flex; flex: 0 0 100px; align-items: center; justify-content: center; border-left: var(--line); }
 #micWrap, .live #fileWrap { display: none; }
 .live #micWrap { display: block; }
 .drag #inPanel { outline: 2px dashed var(--ink); outline-offset: -6px; }
 .big { font: 400 26px/1.1 var(--font-display); }
-.big small { margin-left: 5px; color: var(--muted); font: 400 12px var(--font-mono); }
-.level { display: flex; flex-direction: column; justify-content: center; padding-left: 14px; }
-.level .big { font-size: 34px; }
 
 .knob { display: flex; flex-direction: column; align-items: center; user-select: none; cursor: ns-resize; touch-action: none; }
 .knob svg { display: block; width: 46px; height: 46px; overflow: visible; }
 .knob .val { font: 400 12px/1.3 var(--font-mono); }
 .knob .lab { color: var(--muted); font-size: 14px; line-height: 1.2; }
-.knob.dim { opacity: 0.3; }
-.latents { display: grid; flex: none; grid-template-columns: repeat(4, 1fr); border-top: var(--line); }
-.latcol { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 10px; border-left: var(--line); }
+.latents { display: grid; grid-template-columns: repeat(4, 1fr); border-top: var(--line); }
+.latcol { display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 4px 0; border-left: var(--line); }
 .latcol:first-child { border-left: 0; }
 .latcol .hd { font: 400 17px/1.2 var(--font-display); }
 

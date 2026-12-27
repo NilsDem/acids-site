@@ -143,14 +143,11 @@ export class Scope {
 /** One lane per latent: the encoder's value in grey, the one sent to the decoder in ink. */
 export class LatentView {
   private raw: Float32Array[]; private ed: Float32Array[]
-  private free: Uint8Array[]
   private to: Surface
   private strip: Strip
-  private labels = ''
   constructor(c: HTMLCanvasElement, private nd: number, private clock: Clock, private range = 2.5) {
     const lanes = () => Array.from({ length: nd }, () => new Float32Array(HISTORY))
     this.raw = lanes(); this.ed = lanes()
-    this.free = Array.from({ length: nd }, () => new Uint8Array(HISTORY))
     this.to = new Surface(c)
     this.strip = new Strip((g, column, x) => {
       if (!column) return
@@ -162,12 +159,12 @@ export class LatentView {
           g.strokeStyle = color; g.lineWidth = width
           g.beginPath(); g.moveTo(x - PX / 2, y(values[before])); g.lineTo(x + PX / 2, y(values[i])); g.stroke()
         }
-        if (!this.free[d][i] || column % 4 < 2) segment(this.raw[d], '#a8a8a8', 1) // dashed when unused
+        segment(this.raw[d], '#a8a8a8', 1)
         segment(this.ed[d], INK, 1.4)
       }
     })
   }
-  frame(raw: ArrayLike<number>, edited: ArrayLike<number>, free: boolean[], active: boolean) {
+  frame(raw: ArrayLike<number>, edited: ArrayLike<number>, active: boolean) {
     const k = this.clock, n = Math.min(k.fresh, HISTORY)
     for (let d = 0; d < this.nd; d++) {
       const last = (k.written - n - 1 + HISTORY) % HISTORY
@@ -175,17 +172,15 @@ export class LatentView {
       for (let j = 1; j <= n; j++) {
         const i = (k.written - n - 1 + j) % HISTORY
         this.raw[d][i] = r0 + ((raw[d] - r0) * j) / n; this.ed[d][i] = e0 + ((edited[d] - e0) * j) / n
-        this.free[d][i] = free[d] ? 1 : 0
       }
     }
-    const { to } = this, labels = free.join()
-    if (labels !== this.labels) { this.labels = labels; to.dirty = true }
+    const { to } = this
     if (!to.begin(active)) return
     const { g, w, h } = to, lane = h / this.nd
     for (let d = 0; d < this.nd; d++) { if (d) hline(g, lane * d, w, LINE); hline(g, lane * (d + 0.5), w, MID) }
     this.strip.draw(to, k)
     for (let d = 0; d < this.nd; d++) {
-      const name = `z${d}${free[d] ? '  free' : ''}`, top = lane * d
+      const name = `z${d}`, top = lane * d
       g.fillStyle = '#fffc'; g.fillRect(3, top + 3, g.measureText(name).width + 6, 13)
       g.fillStyle = INK; g.fillText(name, 6, top + 13)
     }
@@ -296,6 +291,14 @@ const F0 = 20, F1 = 20000, Q0 = -3, Q1 = 21, DB0 = -36, DB1 = 18
 export const xToF = (t: number) => F0 * Math.pow(F1 / F0, t)
 export const fToX = (f: number) => Math.log(f / F0) / Math.log(F1 / F0)
 
+const OFF = { hp: 20, lp: 20000 } // where the handles start: no filter at all
+/** At its starting frequency a filter lets everything through: 0 Hz or half the sample rate, by definition of the node. */
+export const setFilters = (hpNode: BiquadFilterNode, lpNode: BiquadFilterNode, hp: Filt, lp: Filt) => {
+  hpNode.frequency.value = hp.f <= OFF.hp ? 0 : hp.f; hpNode.Q.value = hp.q
+  lpNode.frequency.value = lp.f >= OFF.lp ? lpNode.context.sampleRate / 2 : lp.f; lpNode.Q.value = lp.q
+}
+const EDGE = 13, TOP = 14, BOTTOM = 48 // room around the handles, with their text below
+
 /** X/Y filter pad: x = cutoff (log), y = resonance. Grey spectrum, ink response curve. */
 export class FilterPad {
   hp: Filt = { f: 20, q: -3 }; lp: Filt = { f: 20000, q: -3 }
@@ -311,11 +314,10 @@ export class FilterPad {
     const oc = new OfflineAudioContext(1, 1, 44100)
     this.hpN = new BiquadFilterNode(oc, { type: 'highpass' }); this.lpN = new BiquadFilterNode(oc, { type: 'lowpass' })
     for (let i = 0; i < 240; i++) this.freqs[i] = xToF(i / 239)
-    const hpos = (k: 'hp' | 'lp', r: DOMRect) => [Math.min(r.width - 10, Math.max(10, fToX(this[k].f) * r.width)), Math.min(r.height - 24, Math.max(10, r.height - ((this[k].q - Q0) / (Q1 - Q0)) * r.height))]
     const near = (e: MouseEvent) => {
       const r = c.getBoundingClientRect()
       let best: 'hp' | 'lp' | null = null, bd = 24
-      for (const k of ['hp', 'lp'] as const) { const [px, py] = hpos(k, r); const d = Math.hypot(px - (e.clientX - r.left), py - (e.clientY - r.top)); if (d < bd) { bd = d; best = k } }
+      for (const k of ['hp', 'lp'] as const) { const [px, py] = this.handle(k, r.width, r.height); const d = Math.hypot(px - (e.clientX - r.left), py - (e.clientY - r.top)); if (d < bd) { bd = d; best = k } }
       return best
     }
     if (!interactive) return
@@ -327,10 +329,15 @@ export class FilterPad {
       this[k] = k === 'hp' ? { f: 20, q: -3 } : { f: 20000, q: -3 }; this.to.dirty = true; this.onChange()
     })
   }
+  private handle(k: 'hp' | 'lp', w: number, h: number) {
+    const { f, q } = this[k]
+    return [Math.min(w - EDGE, Math.max(EDGE, fToX(f) * w)), TOP + (1 - (q - Q0) / (Q1 - Q0)) * (h - TOP - BOTTOM)]
+  }
   private move(e: PointerEvent) {
-    const r = this.c.getBoundingClientRect(), k = this.drag!
-    const t = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height))
-    this[k] = { f: xToF(t), q: Q0 + y * (Q1 - Q0) }
+    const r = this.c.getBoundingClientRect(), k = this.drag!, x = e.clientX - r.left
+    const y = Math.min(1, Math.max(0, 1 - (e.clientY - r.top - TOP) / (r.height - TOP - BOTTOM)))
+    const home = k === 'hp' ? x <= EDGE + 3 : x >= r.width - EDGE - 3
+    this[k] = { f: home ? OFF[k] : xToF(Math.min(1, Math.max(0, x / r.width))), q: Q0 + y * (Q1 - Q0) }
     this.to.dirty = true
     this.onChange()
   }
@@ -370,23 +377,21 @@ export class FilterPad {
     for (const db of this.interactive ? [-12, 0, 12] : [-24, -12, 0, 12]) g.fillText(`${db}`, 4, Y(db) - 2) // the high-pass label sits at -24
     
     if (!this.interactive) return
-    this.hpN.frequency.value = this.hp.f; this.hpN.Q.value = this.hp.q; this.lpN.frequency.value = this.lp.f; this.lpN.Q.value = this.lp.q
+    setFilters(this.hpN, this.lpN, this.hp, this.lp)
     this.hpN.getFrequencyResponse(this.freqs, this.m1, this.ph); this.lpN.getFrequencyResponse(this.freqs, this.m2, this.ph)
     g.beginPath()
     for (let i = 0; i < 240; i++) { const db = 20 * Math.log10(Math.max(1e-5, this.m1[i] * this.m2[i])); const px = (i / 239) * w, py = Y(Math.max(DB0, Math.min(DB1, db))); i ? g.lineTo(px, py) : g.moveTo(px, py) }
     g.lineWidth = 1.6; g.strokeStyle = INK; g.lineJoin = 'round'; g.stroke()
-    const r = { width: w, height: h } as DOMRect
     let first = { x: 0, y: 0, width: 0 }
     for (const k of ['hp', 'lp'] as const) {
-      const px = Math.min(r.width - 10, Math.max(10, fToX(this[k].f) * w)), py = Math.min(h - 24, Math.max(10, h - ((this[k].q - Q0) / (Q1 - Q0)) * h))
-      g.beginPath(); g.arc(px, py, 6, 0, 7); g.fillStyle = k === 'hp' ? INK : '#fff'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = INK; g.stroke()
-      g.fillStyle = INK; g.font = MONO
-      const f = this[k].f, lab = `${k.toUpperCase()} ${f >= 1000 ? (f / 1000).toFixed(1) + 'k' : Math.round(f)}Hz  ${this[k].q.toFixed(0)}dB`
-const width = g.measureText(lab).width, x = Math.min(w - width - 4, Math.max(4, px - 40))
-      let y = py < 22 ? py + 18 : py - 10
+      const [px, py] = this.handle(k, w, h), { f, q } = this[k]
+      g.beginPath(); g.arc(px, py, 9, 0, 7); g.fillStyle = k === 'hp' ? INK : '#fff'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = INK; g.stroke()
+      const lab = `${k.toUpperCase()} ${f === OFF[k] ? 'off' : `${f >= 1000 ? (f / 1000).toFixed(1) + 'k' : Math.round(f)}Hz  ${q.toFixed(0)}dB`}`
+      const width = g.measureText(lab).width, x = Math.min(w - width - 4, Math.max(4, px - width / 2))
+      let y = py + 23
       if (k === 'hp') first = { x, y, width }
-      else if (x < first.x + first.width + 8 && Math.abs(y - first.y) < 13) y = first.y > 30 ? first.y - 14 : first.y + 14 // both in the same place
-      g.fillText(lab, x, y)
+      else if (x < first.x + first.width + 8 && first.x < x + width + 8 && Math.abs(y - first.y) < 13) y = py - 15 // both in the same place
+      g.fillStyle = INK; g.fillText(lab, x, y)
     }
   }
 }

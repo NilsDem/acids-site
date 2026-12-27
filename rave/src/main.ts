@@ -1,7 +1,7 @@
-import { CTL, DIMS, E, F, I, RING } from './bus'
+import { DIMS, E, F, I, RING } from './bus'
 import { Session } from './session'
 import { Knob } from './ui'
-import { Clock, FilterPad, LatentView, Scope, Timeline } from './viz'
+import { Clock, FilterPad, LatentView, Scope, Timeline, setFilters } from './viz'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 let s: Session | null = null
@@ -27,37 +27,27 @@ window.addEventListener('error', (e) => log('error', `${e.message}`))
 window.addEventListener('unhandledrejection', (e) => log('error', `unhandled: ${(e.reason as Error)?.message ?? e.reason}`))
 
 // ---- controls -----------------------------------------------------------------------------------
-const st = { inGain: 1, outGain: 1, mix: 1, scale: [1, 1, 1, 1], bias: [0, 0, 0, 0], free: [false, false, false, false] }
+const st = { inGain: 1, outGain: 1, mix: 1, scale: [1, 1, 1, 1], bias: [0, 0, 0, 0] }
 const db = (v: number) => (v <= 0.0005 ? '-inf dB' : `${(20 * Math.log10(v)).toFixed(1)} dB`)
 new Knob($('inGainCell'), { label: 'Input gain', min: 0, max: 2, value: 1, def: 1, fmt: db, onChange: (v) => { st.inGain = v; if (s) s.input.gain.value = v } })
 new Knob($('outGainCell'), { label: 'Output gain', min: 0, max: 2, value: 1, def: 1, fmt: db, onChange: (v) => { st.outGain = v; if (s) s.out.gain.value = v } })
 new Knob($('mixCell'), { label: 'Dry / wet', min: 0, max: 1, value: 1, def: 1, fmt: (v) => `${Math.round(v * 100)}% wet`, onChange: (v) => { st.mix = v; s?.setMix(v) } })
-const latKnobs: { scale: Knob; bias: Knob; free: HTMLButtonElement }[] = []
-const setFree = (d: number, on: boolean) => {
-  st.free[d] = on
-  if (s) s.bus.edit[E.ctl + CTL.free0 + d] = on ? 1 : 0
-  latKnobs[d].free.classList.toggle('on', on)
-  latKnobs[d].scale.el.classList.toggle('dim', on)
-}
 for (let d = 0; d < ND; d++) {
   const col = document.createElement('div'); col.className = 'latcol'
   col.innerHTML = `<div class="hd">z${d}</div>`
   $('latKnobs').appendChild(col)
-  const scale = new Knob(col, { label: 'Scale', min: 0, max: 3, value: 1, def: 1, onChange: (v) => { st.scale[d] = v; if (s) s.bus.edit[E.scale + d] = v } })
-  const bias = new Knob(col, { label: 'Bias / value', min: -4, max: 4, value: 0, def: 0, bipolar: true, onChange: (v) => { st.bias[d] = v; if (s) s.bus.edit[E.offset + d] = v } })
-  const free = document.createElement('button'); free.className = 'btn sm'; free.textContent = 'Free'; col.appendChild(free)
-  latKnobs.push({ scale, bias, free })
-  free.onclick = () => setFree(d, !st.free[d])
+  new Knob(col, { label: 'Scale', min: 0, max: 3, value: 1, def: 1, onChange: (v) => { st.scale[d] = v; if (s) s.bus.edit[E.scale + d] = v } })
+  new Knob(col, { label: 'Bias', min: -4, max: 4, value: 0, def: 0, bipolar: true, onChange: (v) => { st.bias[d] = v; if (s) s.bus.edit[E.offset + d] = v } })
 }
 const pad = new FilterPad($('filterPad') as HTMLCanvasElement, () => s?.inAn ?? null)
 const applyFilters = () => {
   if (!s) return
-  s.hp.frequency.value = pad.hp.f; s.hp.Q.value = pad.hp.q; s.lp.frequency.value = pad.lp.f; s.lp.Q.value = pad.lp.q
+  setFilters(s.hp, s.lp, pad.hp, pad.lp)
 }
 pad.onChange = applyFilters
 const applyState = (x: Session) => {
   x.input.gain.value = st.inGain; x.out.gain.value = st.outGain; x.setMix(st.mix)
-  for (let d = 0; d < ND; d++) { x.bus.edit[E.scale + d] = st.scale[d]; x.bus.edit[E.offset + d] = st.bias[d]; x.bus.edit[E.ctl + CTL.free0 + d] = st.free[d] ? 1 : 0 }
+  for (let d = 0; d < ND; d++) { x.bus.edit[E.scale + d] = st.scale[d]; x.bus.edit[E.offset + d] = st.bias[d] }
   applyFilters()
 }
 const num = (id: string) => +$<HTMLInputElement>(id).value
@@ -248,7 +238,7 @@ const loop = (now: number) => {
     advance(tr.raw, seq, lastRaw, s.bus.raw, now, dt); advance(tr.ed, used, lastUsed, s.bus.used, now, dt)
     lastRaw = seq; lastUsed = used
   }
-  lat.frame(tr.raw.out, tr.ed.out, st.free, active)
+  lat.frame(tr.raw.out, tr.ed.out, active)
   pad.draw(sr, dt, active); outPad.draw(sr, dt, active)
   requestAnimationFrame(loop)
 }
@@ -257,7 +247,6 @@ const dbs = (v: number) => (v < 1e-4 ? '-inf' : (20 * Math.log10(v)).toFixed(1))
 setInterval(() => {
   if (!s) return
   const x = s.stats()
-  $('rdLevel').innerHTML = `${dbs(x.outRms)}<small>dB rms</small>`
   $('rdPeak').textContent = dbs(outScope.peak)
   $('rdEnc').textContent = x.encMs.ema.toFixed(1); $('rdDec').textContent = x.decMs.ema.toFixed(1)
   $('rdPer').textContent = x.encPeriodMs.last.toFixed(1); $('rdHeld').textContent = String(x.held)
