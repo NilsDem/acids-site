@@ -185,13 +185,14 @@ const start = async () => {
     const meta = await (await fetch(`${MODELS}${id}/rave_meta.json`)).json().catch(() => null)
     s = await Session.create({
       modelsUrl: `${MODELS}${id}/`,
+      sampleRate: meta?.sr, // the page runs at the rate the model was trained at; the browser converts for files and the sound card
       threads: num('threads'),
       mode: $<HTMLSelectElement>('mode').value as 'latest' | 'wait',
       waitMs: num('waitMs'),
       onMiss: $<HTMLSelectElement>('onMiss').value as 'zeros' | 'hold_last',
       log,
     })
-    log('ok', `model loaded: ${name}, sr ${meta?.sr ?? s.ctx.sampleRate} Hz, latent size ${meta?.latent_size ?? DIMS}, ${s.context.numInferenceThreads()} inference thread(s)`)
+    log('ok', `model loaded: ${name}, sr ${s.ctx.sampleRate} Hz, latent size ${meta?.latent_size ?? DIMS}, ${s.context.numInferenceThreads()} inference thread(s)`)
     applyState(s)
     lastUsed = 0
     $<HTMLInputElement>('dryDelay').value = String(Math.round(s.dryDelay.delayTime.value * 1000))

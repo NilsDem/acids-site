@@ -101,8 +101,10 @@ export class Session {
     await s.context.ready()
 
     const base = new URL(o.modelsUrl, location.href)
+    let hop = 2048 // samples the encoder takes at a time
     const loadCfg = async (file: string, side: 'enc' | 'dec') => {
       const json = normalise(await (await fetch(new URL(file, base))).json(), side)
+      if (side === 'enc') hop = json.inputs[0].axes.find((a: [string, number]) => a[0] === 'time')?.[1] ?? hop
       return ModelConfig.fromJson(s.anira, JSON.stringify(json), { baseUrl: base })
     }
     const encCfg = await loadCfg('rave_encoder.model.json', 'enc')
@@ -179,9 +181,9 @@ export class Session {
     }
     {
       const e = s.enc.getLatency(0), d = s.dec.getLatency(0)
-      log('info', `latency: encoder ${e} samples, decoder ${d} samples, total about ${((2048 + e + d) / s.ctx.sampleRate * 1000).toFixed(0)} ms incl. one 2048 hop (+ block grid jitter up to 46 ms)`)
+      log('info', `latency: encoder ${e} samples, decoder ${d} samples, total about ${((hop + e + d) / s.ctx.sampleRate * 1000).toFixed(0)} ms incl. one ${hop} hop (+ block grid jitter up to ${(hop / s.ctx.sampleRate * 1000).toFixed(0)} ms)`)
     }
-    s.setDryDelayMs(((2048 + s.dec.getLatency(0)) / s.ctx.sampleRate) * 1000)
+    s.setDryDelayMs(((hop + s.dec.getLatency(0)) / s.ctx.sampleRate) * 1000)
     return s
   }
 
