@@ -1,5 +1,6 @@
 import { DIMS, E, F, I, RING } from './bus'
 import { Session } from './session'
+import { openPack } from './pack'
 import { Dropdown, Knob } from './ui'
 import { Clock, FilterPad, LatentView, Scope, Timeline, XYPad, setFilters } from './viz'
 
@@ -182,9 +183,14 @@ const start = async () => {
   const name = sel.selectedOptions[0].textContent
   log('info', `loading model ${name} (${id}) ...`)
   try {
-    const meta = await (await fetch(`${MODELS}${id}/rave_meta.json`)).json().catch(() => null)
+    const { file, size } = sel.selectedOptions[0].dataset // on the public site only: a packed model
+    const pack = file ? await openPack(MODELS + file, Number(size), (done) => label(`${Math.floor(done * 100)}%`)) : null
+    label('Loading…')
+    if (pack?.downloaded) log('info', `downloaded ${(Number(size) / 1e6).toFixed(0)} MB, kept in this browser for next time`)
+    const meta = await (await (pack?.fetch ?? fetch)(`${MODELS}${id}/rave_meta.json`)).json().catch(() => null)
     s = await Session.create({
       modelsUrl: `${MODELS}${id}/`,
+      fetch: pack?.fetch,
       sampleRate: meta?.sr, // the page runs at the rate the model was trained at; the browser converts for files and the sound card
       threads: num('threads'),
       mode: $<HTMLSelectElement>('mode').value as 'latest' | 'wait',

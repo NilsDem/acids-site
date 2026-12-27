@@ -92,7 +92,13 @@ The RAVE tab runs RAVE models in the browser. Its source is in `rave/`: `app.htm
 2. Put the models in `rave/models/<id>/`, or make `rave/models` a link to the folder that has them. They are about 30 MB each and are never committed.
 3. Run `npm run dev` and open RAVE.
 
-`rave/models.json` gives the models their names and order. For the public site, put each model's files online at `<address>/<id>/` (on a host that allows requests from other sites) and set `rave_models: <address>` in `content/site.md`. Until then, the public site has no RAVE tab.
+`rave/models.json` lists the models of the public site, in order: `id` is the name shown, `folder` the one in `rave/models/`. The preview also lists the other folders it finds. To change the public models:
+
+1. Edit `id` and `folder` in `rave/models.json`, then run `npm run pack`. It writes one scrambled file per model to `rave/packs/` and fills in `file` and `size`.
+2. Put these files online, on a host that allows requests from other sites. They are on Hugging Face, at the address given by `rave_models` in `content/site.md`: `hf upload <account>/<repository> rave/packs .`
+3. Publish the site.
+
+The scrambling only makes the files useless to someone who comes across them. It is not a real lock: the key is in the page's code. Without `rave_models`, the public site has no RAVE tab.
 
 ## Commands
 
@@ -101,6 +107,7 @@ The RAVE tab runs RAVE models in the browser. Its source is in `rave/`: `app.htm
 | `npm run dev` | The site with the editor, at http://localhost:4173. It rebuilds when a file in `content/` changes; reload the page to see it. After changing a file in `scripts/`, stop it and start it again. |
 | `npm run preview` | The site as published, at http://localhost:4174/acids-site/ |
 | `npm run rave` | Installs and bundles the RAVE app |
+| `npm run pack` | Prepares the RAVE models to put online |
 | `npm run build` | Writes the public site to `dist/` |
 | `npm run check` | Looks for broken links, missing files, drafts and editor code in `dist/` |
 

@@ -5,4 +5,5 @@ dist/
 node_modules/
 # About 30 MB each: never in git
 rave/models
+rave/packs
 *.onnx

@@ -414,7 +414,7 @@ async function ravePage(sections, site) {
   if (!built && !preview) throw new Error('RAVE is not built: run "npm run rave".');
   const models = await raveModels();
   const app = (await readFile(join(root, "rave/app.html"), "utf8")).trim()
-    .replace("{{models}}", models.map(({ id, name }) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join("") || '<option value="">no models</option>');
+    .replace("{{models}}", models.map(({ id, name, file, size }) => `<option value="${escapeHtml(id)}"${file ? ` data-file="${file}" data-size="${size}"` : ""}>${escapeHtml(name)}</option>`).join("") || '<option value="">no models</option>');
   return pageShell({
     title: "RAVE / ACIDS",
     description: "Play with RAVE models in the browser.",
@@ -432,12 +432,13 @@ async function ravePage(sections, site) {
   });
 }
 
-// In rave/models.json; the preview lists the ones found in rave/models/, named or not.
+// Named in rave/models.json. The public site has their packed files, the preview reads the folders in
+// rave/models/ and lists the other ones too.
 async function raveModels() {
   const named = JSON.parse(await readFile(join(root, "rave/models.json"), "utf8"));
-  if (!preview) return named;
+  if (!preview) return named.map(({ id, file, size }) => ({ id, name: id, file, size }));
   const found = (await readdir(join(root, "rave/models")).catch(() => [])).filter((name) => !name.startsWith("."));
-  return [...named.filter(({ id }) => found.includes(id)), ...found.filter((id) => !named.some((model) => model.id === id)).map((id) => ({ id, name: id }))];
+  return [...named.filter(({ folder }) => found.includes(folder)).map(({ id, folder }) => ({ id: folder, name: id })), ...found.filter((id) => !named.some(({ folder }) => folder === id)).map((id) => ({ id, name: id }))];
 }
 
 async function buildRave(sections, site) {

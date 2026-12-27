@@ -31,6 +31,7 @@ export type Options = {
   waitMs: number
   onMiss: 'zeros' | 'hold_last'
   sampleRate?: number
+  fetch?: (input: string | URL) => Promise<Response> // where the model's files are read from
   log?: (level: 'info' | 'warn' | 'error', msg: string) => void
 }
 
@@ -100,17 +101,17 @@ export class Session {
     s.context = Context.create(s.anira, { workerModule, threads: o.threads })
     await s.context.ready()
 
-    const base = new URL(o.modelsUrl, location.href)
+    const base = new URL(o.modelsUrl, location.href), read = o.fetch ?? ((url: string | URL) => fetch(url))
     let hop = 2048 // samples the encoder takes at a time
     const loadCfg = async (file: string, side: 'enc' | 'dec') => {
-      const json = normalise(await (await fetch(new URL(file, base))).json(), side)
+      const json = normalise(await (await read(new URL(file, base))).json(), side)
       if (side === 'enc') hop = json.inputs[0].axes.find((a: [string, number]) => a[0] === 'time')?.[1] ?? hop
-      return ModelConfig.fromJson(s.anira, JSON.stringify(json), { baseUrl: base })
+      return ModelConfig.fromJson(s.anira, JSON.stringify(json), { baseUrl: base, fetch: read })
     }
     const encCfg = await loadCfg('rave_encoder.model.json', 'enc')
     const decCfg = await loadCfg('rave_decoder.model.json', 'dec')
     const fallback = { hard: { budget: 'measured', warmup: 'until_stable' } }
-    const loadContract = (file: string) => fetch(new URL(file, base))
+    const loadContract = (file: string) => read(new URL(file, base))
       .then((r) => (r.ok ? r.json() : null)) // null: missing, use the fallback
       .catch(() => null)
     const encContract = (await loadContract('rave_encoder.contract.json')) ?? (await loadContract('rave.contract.json')) ?? fallback

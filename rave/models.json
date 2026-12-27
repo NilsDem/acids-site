@@ -1,8 +1,6 @@
 [
-  { "id": "tb303_v4_beta0p02", "name": "TB-303" },
-  { "id": "slakh_to_guitar_cycle2", "name": "Guitar" },
-  { "id": "slakh_to_violin_cycle2", "name": "Violin" },
-  { "id": "drums_to_darbouka_cycle2", "name": "Darbouka" },
-  { "id": "electricity", "name": "Electricity" },
-  { "id": "water", "name": "Water" }
+  {"id":"water","folder":"water","file":"82ede57dbe4de15401f4","size":27024456},
+  {"id":"TB_303","folder":"303v2","file":"4c34aa04e4f7b59e33d2","size":21915809},
+  {"id":"voice","folder":"wheel","file":"a4334fd00c0891fba82e","size":19712604},
+  {"id":"darbouka","folder":"darbouka_v4","file":"6f28d8e34d164f47bf2a","size":22792603}
 ]

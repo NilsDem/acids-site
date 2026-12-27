@@ -15,6 +15,7 @@ links:
   GitHub: https://github.com/acids-ircam
   discord: https://discord.gg/UJz6NczEj
   youtube:
+rave_models: https://huggingface.co/NilsDem/m-7f3a/resolve/main
 ---
 
 Born within the labs of IRCAM, the ACIDS collective brings together researchers and musicians dedicated to crafting machine-learning tools in service of artistic creation.

@@ -8,6 +8,7 @@
     "check": "node scripts/check.mjs",
     "dev": "node scripts/build.mjs --watch",
     "rave": "cd rave && npm ci && npm run build",
+    "pack": "node scripts/pack-models.mjs",
     "preview": "node scripts/build.mjs --base=/acids-site && node scripts/check.mjs --base=/acids-site && node scripts/preview.mjs"
   }
 }
