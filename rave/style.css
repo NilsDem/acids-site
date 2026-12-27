@@ -15,10 +15,9 @@
 /* The model, as the title of the middle panel */
 .rave #model { max-width: 100%; margin-left: -4px; padding: 2px 26px 2px 4px; border: 0; background-position: right 4px center; font: 400 23px/1.2 var(--font-display); }
 
-.controls { position: relative; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 14px; background: var(--paper); }
-.controls > .btn { padding: 13px 18px; }
-#start { flex: 1; }
-.pop { position: absolute; bottom: calc(100% - 28px); right: 14px; display: none; grid-template-columns: 1fr 1fr; gap: 14px; width: 360px; padding: 18px; border: var(--rule); background: var(--paper); }
+.controls { position: relative; z-index: 5; display: flex; align-items: end; justify-content: end; gap: 10px; padding: 14px; background: var(--paper); }
+#start { min-width: 96px; margin-left: auto; }
+.pop { position: absolute; bottom: 62px; right: 14px; display: none; grid-template-columns: 1fr 1fr; gap: 14px; width: 360px; padding: 18px; border: var(--rule); background: var(--paper); }
 .pop.open { display: grid; }
 .pop h2, .pop .wide { grid-column: span 2; }
 .pop p { color: var(--muted); }
@@ -35,7 +34,7 @@
 .sec { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; border-top: var(--line); }
 .sec canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .sec .tag { position: absolute; right: 6px; bottom: 4px; max-width: 90%; padding: 0 3px; overflow: hidden; background: rgb(255 255 255 / 80%); text-overflow: ellipsis; pointer-events: none; }
-.spectrum { flex: 0 0 160px; }
+.wave { flex: 0 0 150px; }
 .spectrum .tag { top: 4px; bottom: auto; }
 .row { display: flex; flex: 0 0 100px; border-top: var(--line); }
 .row .sec { border-top: 0; }
@@ -58,7 +57,7 @@
 .latcol:first-child { border-left: 0; }
 .latcol .hd { font: 400 17px/1.2 var(--font-display); }
 
-.bottom { display: grid; grid-template-columns: minmax(0, 1fr) 33.333%; height: 128px; }
+.bottom { display: grid; grid-template-columns: minmax(0, 1fr) 33.333%; height: 168px; }
 .log { min-height: 0; padding-right: 1px; background: var(--rule-v); }
 .console { height: 100%; padding: 8px 14px 8px var(--pad); overflow-y: auto; color: var(--muted); font: 400 12px/18px var(--font-mono); }
 .console div { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -85,7 +84,6 @@
   .bottom { display: contents; }
   .log { height: 128px; padding: 0; background: var(--paper); }
   .controls { position: sticky; bottom: 0; border-top: var(--line); } /* always at hand */
-  .pop { bottom: 100%; }
   .stats { height: 128px; }
 }
 @media (max-width: 860px) {

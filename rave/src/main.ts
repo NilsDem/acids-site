@@ -212,35 +212,38 @@ const micScope = new Scope($('micScope') as HTMLCanvasElement, inAn, clock, fals
 const outPad = new FilterPad($('outPad') as HTMLCanvasElement, outAn, false)
 const lat = new LatentView($('latView') as HTMLCanvasElement, ND, clock)
 let lastRaw = 0, lastUsed = 0
-type Track = { prev: Float32Array; cur: Float32Array; t: number; period: number; out: Float32Array }
-const mkTrack = (): Track => ({ prev: new Float32Array(ND), cur: new Float32Array(ND), t: 0, period: 46, out: new Float32Array(ND) })
+// Latents arrive about 21 times a second: each line moves steadily to its new value until the next one.
+type Track = { cur: Float32Array; out: Float32Array; t: number; period: number; left: number }
+const mkTrack = (): Track => ({ cur: new Float32Array(ND), out: new Float32Array(ND), t: 0, period: 46, left: 0 })
 const tr = { raw: mkTrack(), ed: mkTrack() }
-const advance = (k: Track, seq: number, last: number, ring: Float32Array, now: number) => {
+const advance = (k: Track, seq: number, last: number, ring: Float32Array, now: number, dt: number) => {
   if (seq !== last && seq > 0) {
     const slot = ((seq - 1) % RING) * DIMS
-    k.prev.set(k.cur)
     for (let d = 0; d < ND; d++) k.cur[d] = ring[slot + d]
-    if (last === 0) k.prev.set(k.cur)
+    if (last === 0) k.out.set(k.cur)
     if (k.t) k.period += 0.2 * (Math.min(120, now - k.t) - k.period)
-    k.t = now
+    k.t = now; k.left = k.period
   }
-  const a = Math.min(1, (now - k.t) / k.period)
-  for (let d = 0; d < ND; d++) k.out[d] = k.prev[d] + (k.cur[d] - k.prev[d]) * a
+  const step = k.left > 0 ? Math.min(1, (dt * 1000) / k.left) : 1
+  for (let d = 0; d < ND; d++) k.out[d] += (k.cur[d] - k.out[d]) * step
+  k.left -= dt * 1000
 }
-let tPrev = performance.now()
+let tPrev = performance.now(), quietAt = 0
 const loop = (now: number) => {
-  clock.tick((now - tPrev) / 1000); tPrev = now
+  const dt = Math.min(0.1, Math.max(0, now - tPrev) / 1000); tPrev = now
   const sr = s?.ctx.sampleRate ?? 44100
-  inScope.frame(sr); outScope.frame(sr);
-  if (source === 'mic') micScope.frame(sr)
-  else timeline.draw(s && pcm ? (paused ? pausedPos : s.playPos()) / timeline.dur : null)
+  if (s) quietAt = now + 1500 // after Stop: time for the spectra to fall, then nothing is redrawn
+  const active = now < quietAt
+  clock.tick(dt, s ? s.ctx.currentTime : null)
+  inScope.frame(sr, active); outScope.frame(sr, active); micScope.frame(sr, active)
+  if (source === 'file') timeline.draw(s && pcm ? (paused ? pausedPos : s.playPos()) / timeline.dur : null)
   if (s) {
     const seq = s.bus.i32[I.encSeq], used = s.bus.i32[I.decCalls]
-    advance(tr.raw, seq, lastRaw, s.bus.raw, now); advance(tr.ed, used, lastUsed, s.bus.used, now)
+    advance(tr.raw, seq, lastRaw, s.bus.raw, now, dt); advance(tr.ed, used, lastUsed, s.bus.used, now, dt)
     lastRaw = seq; lastUsed = used
-    lat.frame(tr.raw.out, tr.ed.out, st.free)
-  } else lat.frame(null, null, st.free)
-  pad.draw(sr); outPad.draw(sr)
+  }
+  lat.frame(tr.raw.out, tr.ed.out, st.free, active)
+  pad.draw(sr, dt, active); outPad.draw(sr, dt, active)
   requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)

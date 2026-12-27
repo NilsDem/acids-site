@@ -1,132 +1,193 @@
-// Ink-on-paper canvas views, all driven by one rAF loop and one shared time base (Clock) so the
-// input and output views scroll in lockstep.
-const COL_DT = 1 / 60 // one display column per 1/60 s
-const PX = 2 // css px per column (120 px/s)
+// Ink-on-paper canvas views. The moving ones draw each moment of sound once, on a strip, then only
+// slide that strip by whole screen pixels: thin lines redrawn between two pixels shimmer.
+const RATE = 60 // columns per second of sound
+const PX = 2 // css px per column
+const HISTORY = 1400 // columns kept
+const LAG = 2 // columns held back, so that the newest one is always ready when it scrolls in
 const INK = '#050505'
 const LINE = '#dedede' // same grey as the site's separation lines
+const MID = '#ececec'
+const GREY = '#515151'
 const MONO = '11px ui-monospace, "SF Mono", Menlo, Consolas, monospace'
 
+/** Scroll position shared by the views. It follows the audio clock, smoothed, not the screen's. */
 export class Clock {
-  acc = 0; n = 0; total = 0; dt = 1 / 60
-  tick(dt: number) {
-    this.dt = Math.min(dt, 0.1); this.acc += this.dt
-    this.n = Math.floor(this.acc / COL_DT); this.acc -= this.n * COL_DT; this.total += this.n
+  written = 0 // columns of sound so far
+  fresh = 0 // of which new in this frame
+  pos = 0 // column at the right edge
+  time = 0 // audio time, in s
+  private offset: number | null = null
+  tick(dt: number, audioTime: number | null) {
+    this.fresh = 0
+    if (audioTime === null) { this.offset = null; return }
+    this.offset ??= this.written - Math.floor(audioTime * RATE)
+    this.time = audioTime
+    const now = audioTime * RATE + this.offset
+    this.fresh = Math.max(0, Math.floor(now) - this.written)
+    this.written += this.fresh
+    const next = this.pos + dt * RATE, error = now - LAG - next
+    this.pos = Math.min(this.written, Math.abs(error) > 8 ? now - LAG : Math.max(this.pos, next + error * 0.08))
   }
-  get shift() { return (this.acc / COL_DT) * PX }
+  /** Audio time at which a column starts. */
+  timeOf(column: number) { return (column - (this.offset ?? 0)) / RATE }
 }
 
-export const fit = (c: HTMLCanvasElement) => {
-  const r = c.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2)
-  const w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d))
-  if (c.width !== w || c.height !== h) { c.width = w; c.height = h }
-  const g = c.getContext('2d')!
-  g.setTransform(d, 0, 0, d, 0, 0)
-  g.clearRect(0, 0, r.width, r.height)
-  return { g, w: r.width, h: r.height }
-}
-
-/** Seconds ruler along the top edge; ticks scroll with the data. */
-const timeRuler = (g: CanvasRenderingContext2D, w: number, clock: Clock, labels = true) => {
-  g.font = MONO; g.fillStyle = '#515151'; g.strokeStyle = '#9a9a9a'; g.lineWidth = 1
-  const cols = Math.ceil(w / PX) + 2
-  const first = clock.total - cols
-  g.beginPath()
-  for (let c = Math.ceil(first / 6) * 6; c <= clock.total; c += 6) {
-    const x = Math.round(w - (clock.total - c) * PX - clock.shift) + 0.5
-    const big = c % 60 === 0
-    g.moveTo(x, 0); g.lineTo(x, big ? 7 : 3)
-    if (big && labels && x > 24 && x < w - 8) g.fillText(c === clock.total ? '0' : `-${Math.round((clock.total - c) / 60)}s`, x + 3, 17)
+/** A canvas that knows its size without asking the page at every frame. */
+class Surface {
+  w = 0; h = 0; d = 1
+  dirty = true
+  g: CanvasRenderingContext2D
+  constructor(readonly c: HTMLCanvasElement) {
+    this.g = c.getContext('2d')!
+    new ResizeObserver(() => this.measure()).observe(c)
+    this.measure()
   }
-  g.stroke()
+  private measure() { this.w = this.c.clientWidth; this.h = this.c.clientHeight; this.dirty = true }
+  /** Clears the canvas for a new drawing, or returns false when there is nothing to update. */
+  begin(active: boolean) {
+    const d = Math.min(window.devicePixelRatio || 1, 2)
+    if ((!active && !this.dirty && d === this.d) || !this.w || !this.h) return false
+    this.d = d; this.dirty = false
+    const w = Math.round(this.w * d), h = Math.round(this.h * d)
+    if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h }
+    this.g.setTransform(d, 0, 0, d, 0, 0)
+    this.g.clearRect(0, 0, this.w, this.h)
+    this.g.font = MONO
+    return true
+  }
 }
 
-/** The actual waveform: one min/max pen stroke per column, older history in pencil grey. */
+/** The strip: a ring of columns, each drawn once by paint(g, column, x). */
+class Strip {
+  private off = document.createElement('canvas')
+  private g = this.off.getContext('2d')!
+  private n = 0; private px = 0; private h = 0; private d = 0
+  private done = 0 // columns drawn so far
+  constructor(private paint: (g: CanvasRenderingContext2D, column: number, x: number) => void) {}
+  draw(to: Surface, clock: Clock) {
+    const n = Math.min(HISTORY - 1, Math.ceil(to.w / PX) + 24), px = Math.round(PX * to.d), h = to.c.height
+    if (n !== this.n || px !== this.px || h !== this.h) {
+      this.n = n; this.px = px; this.h = h; this.d = to.d; this.done = 0
+      this.off.width = n * px; this.off.height = h
+    }
+    for (let c = Math.max(this.done, clock.written - n, 0); c < clock.written; c++) {
+      const x = c % n
+      this.g.setTransform(px / PX, 0, 0, this.d, 0, 0)
+      this.g.clearRect(x * PX, 0, PX, h)
+      this.paint(this.g, c, x * PX)
+      if (x === 0) this.paint(this.g, c, n * PX) // its left half belongs at the end of the ring
+    }
+    this.done = clock.written
+    const width = to.c.width, total = n * px
+    const from = (((Math.round(clock.pos * px) - width) % total) + total) % total
+    const first = Math.min(width, total - from)
+    to.g.save()
+    to.g.setTransform(1, 0, 0, 1, 0, 0)
+    to.g.drawImage(this.off, from, 0, first, h, 0, 0, first, h)
+    if (first < width) to.g.drawImage(this.off, 0, 0, width - first, h, first, 0, width - first, h)
+    to.g.restore()
+  }
+}
+
+/** Lighter towards the left: older. */
+const fade = ({ g, w, h }: Surface) => {
+  const veil = g.createLinearGradient(0, 0, w, 0)
+  veil.addColorStop(0, 'rgb(255 255 255 / 70%)'); veil.addColorStop(0.6, 'rgb(255 255 255 / 25%)'); veil.addColorStop(1, 'rgb(255 255 255 / 0%)')
+  g.fillStyle = veil; g.fillRect(0, 0, w, h)
+}
+const hline = (g: CanvasRenderingContext2D, y: number, w: number, color: string) => { g.fillStyle = color; g.fillRect(0, Math.round(y), w, 1) }
+
+/** Scrolling waveform: lowest and highest value of each column of sound. */
 export class Scope {
-  private N = 1400
-  private lo = new Float32Array(this.N); private hi = new Float32Array(this.N)
-  private head = 0
-  private buf = new Float32Array(4096)
+  private lo = new Float32Array(HISTORY); private hi = new Float32Array(HISTORY)
+  private buf = new Float32Array(8192)
+  private to: Surface
+  private strip: Strip
   peak = 0
-  constructor(private c: HTMLCanvasElement, private an: () => AnalyserNode | null, private clock: Clock, private ruler = true) {}
-  frame(sr: number) {
-    const k = this.clock
-    let lo = 0, hi = 0
-    const an = this.an()
-    if (an) {
-      an.getFloatTimeDomainData(this.buf)
-      const n = Math.min(this.buf.length, Math.max(64, Math.round(sr * k.dt)))
-      for (let i = this.buf.length - n; i < this.buf.length; i++) { const v = this.buf[i]; if (v < lo) lo = v; if (v > hi) hi = v }
-    }
-    this.peak = Math.max(Math.abs(lo), hi)
-    for (let i = 0; i < k.n; i++) { this.head = (this.head + 1) % this.N; this.lo[this.head] = lo; this.hi[this.head] = hi }
-    this.draw()
+  constructor(c: HTMLCanvasElement, private an: () => AnalyserNode | null, private clock: Clock, private ruler = true) {
+    this.to = new Surface(c)
+    this.strip = new Strip((g, column, x) => {
+      const mid = this.to.h / 2, amp = mid * 0.92, i = column % HISTORY
+      const top = mid - this.hi[i] * amp, bottom = mid - this.lo[i] * amp
+      g.fillStyle = INK
+      g.fillRect(x, Math.min(top, mid - 0.5), 1, Math.max(1, bottom - top))
+      if (this.ruler && column % 6 === 0) { g.fillStyle = '#9a9a9a'; g.fillRect(x, 0, 1, column % RATE ? 3 : 7) }
+    })
   }
-  private draw() {
-    const { g, w, h } = fit(this.c), k = this.clock
-    const mid = h / 2, n = Math.min(this.N - 2, Math.ceil(w / PX) + 2)
-    g.strokeStyle = '#ececec'; g.lineWidth = 1
-    g.beginPath(); g.moveTo(0, Math.round(mid) + 0.5); g.lineTo(w, Math.round(mid) + 0.5); g.stroke()
-    const amp = mid * 0.92
-    const idx = (i: number) => (this.head - (n - 1 - i) + this.N * 2) % this.N
-    const B = 24
-    for (let b = 0; b < B; b++) { // age buckets, pencil -> ink
-      const t = b / (B - 1)
-      g.strokeStyle = `rgb(${Math.round(175 - 170 * Math.pow(t, 0.7))},${Math.round(175 - 170 * Math.pow(t, 0.7))},${Math.round(175 - 170 * Math.pow(t, 0.7))})`
-      g.lineWidth = 0.9 + 0.35 * t
-      g.beginPath()
-      const i0 = Math.floor((b * n) / B), i1 = Math.floor(((b + 1) * n) / B) + 1
-      for (let i = i0; i < Math.min(n, i1); i++) {
-        const j = idx(i), x = w - (n - 1 - i) * PX - k.shift
-        const y0 = mid - this.hi[j] * amp, y1 = mid - this.lo[j] * amp
-        g.moveTo(x, Math.min(y0, y1 - 0.8)); g.lineTo(x, Math.max(y1, y0 + 0.8))
+  frame(sr: number, active: boolean) {
+    const k = this.clock, an = this.an()
+    if (an && k.fresh) {
+      const size = an.fftSize
+      const buf = this.buf.subarray(0, size)
+      an.getFloatTimeDomainData(buf)
+      const at = (time: number) => Math.min(size, Math.max(0, Math.round(size - (k.time - time) * sr)))
+      this.peak = 0
+      for (let c = k.written - Math.min(k.fresh, HISTORY); c < k.written; c++) {
+        let lo = 0, hi = 0
+        for (let i = at(k.timeOf(c)), end = at(k.timeOf(c + 1)); i < end; i++) { const v = buf[i]; if (v < lo) lo = v; if (v > hi) hi = v }
+        this.lo[c % HISTORY] = lo; this.hi[c % HISTORY] = hi
+        this.peak = Math.max(this.peak, -lo, hi)
       }
-      g.stroke()
     }
-    if (this.ruler) {
-      timeRuler(g, w, k, false)
-      g.font = MONO; g.fillStyle = '#515151'
-      g.fillText('+1', 4, 10); g.fillText('0', 4, mid - 3); g.fillText('-1', 4, h - 4)
-    }
+    const { to } = this
+    if (!to.begin(active)) return
+    hline(to.g, to.h / 2, to.w, MID)
+    this.strip.draw(to, k)
+    fade(to)
+    if (!this.ruler) return
+    to.g.fillStyle = GREY
+    to.g.fillText('+1', 4, 12); to.g.fillText('0', 4, to.h / 2 - 3); to.g.fillText('-1', 4, to.h - 4)
   }
 }
 
-/** Four latent lanes, raw as pencil, edited as ink. */
+/** One lane per latent: the encoder's value in grey, the one sent to the decoder in ink. */
 export class LatentView {
-  private N = 1400
   private raw: Float32Array[]; private ed: Float32Array[]
-  private head = 0
-  constructor(private c: HTMLCanvasElement, private nd: number, private clock: Clock, private range = 2.5) {
-    this.raw = Array.from({ length: nd }, () => new Float32Array(this.N)); this.ed = Array.from({ length: nd }, () => new Float32Array(this.N))
-  }
-  frame(raw: ArrayLike<number> | null, edited: ArrayLike<number> | null, free: boolean[]) {
-    const k = this.clock
-    for (let i = 0; i < k.n; i++) {
-      this.head = (this.head + 1) % this.N
-      for (let d = 0; d < this.nd; d++) { this.raw[d][this.head] = raw ? raw[d] : 0; this.ed[d][this.head] = edited ? edited[d] : 0 }
-    }
-    const { g, w, h } = fit(this.c)
-    const lane = h / this.nd, n = Math.min(this.N - 2, Math.ceil(w / PX) + 2)
-    const x = (i: number) => w - (n - 1 - i) * PX - k.shift
-    const idx = (i: number) => (this.head - (n - 1 - i) + this.N * 2) % this.N
-    g.font = MONO
-    for (let d = 0; d < this.nd; d++) {
-      const top = lane * d, cy = top + lane / 2, sc = (lane * 0.44) / this.range
-      g.strokeStyle = LINE; g.lineWidth = 1
-      if (d) { g.beginPath(); g.moveTo(0, Math.round(top) + 0.5); g.lineTo(w, Math.round(top) + 0.5); g.stroke() }
-      g.strokeStyle = '#ececec'
-      g.beginPath(); g.moveTo(0, Math.round(cy) + 0.5); g.lineTo(w, Math.round(cy) + 0.5); g.stroke()
-      const path = (arr: Float32Array) => {
-        g.beginPath()
-        for (let i = 0; i < n; i++) { const px = x(i), py = cy - Math.max(-this.range, Math.min(this.range, arr[idx(i)])) * sc; i ? g.lineTo(px, py) : g.moveTo(px, py) }
+  private free: Uint8Array[]
+  private to: Surface
+  private strip: Strip
+  private labels = ''
+  constructor(c: HTMLCanvasElement, private nd: number, private clock: Clock, private range = 2.5) {
+    const lanes = () => Array.from({ length: nd }, () => new Float32Array(HISTORY))
+    this.raw = lanes(); this.ed = lanes()
+    this.free = Array.from({ length: nd }, () => new Uint8Array(HISTORY))
+    this.to = new Surface(c)
+    this.strip = new Strip((g, column, x) => {
+      if (!column) return
+      const lane = this.to.h / nd, scale = (lane * 0.44) / range, i = column % HISTORY, before = (column - 1) % HISTORY
+      g.lineCap = 'round'
+      for (let d = 0; d < nd; d++) {
+        const y = (v: number) => lane * (d + 0.5) - Math.max(-range, Math.min(range, v)) * scale
+        const segment = (values: Float32Array, color: string, width: number) => {
+          g.strokeStyle = color; g.lineWidth = width
+          g.beginPath(); g.moveTo(x - PX / 2, y(values[before])); g.lineTo(x + PX / 2, y(values[i])); g.stroke()
+        }
+        if (!this.free[d][i] || column % 4 < 2) segment(this.raw[d], '#a8a8a8', 1) // dashed when unused
+        segment(this.ed[d], INK, 1.4)
       }
-      g.lineJoin = 'round'
-      g.setLineDash(free[d] ? [2, 3] : []); g.lineWidth = 1; g.strokeStyle = '#a8a8a8'; path(this.raw[d]); g.stroke(); g.setLineDash([])
-      g.lineWidth = 1.4; g.strokeStyle = INK; path(this.ed[d]); g.stroke()
-      g.fillStyle = INK; g.font = MONO
-      const name = `z${d}${free[d] ? '  free' : ''}`
+    })
+  }
+  frame(raw: ArrayLike<number>, edited: ArrayLike<number>, free: boolean[], active: boolean) {
+    const k = this.clock, n = Math.min(k.fresh, HISTORY)
+    for (let d = 0; d < this.nd; d++) {
+      const last = (k.written - n - 1 + HISTORY) % HISTORY
+      const r0 = this.raw[d][last], e0 = this.ed[d][last]
+      for (let j = 1; j <= n; j++) {
+        const i = (k.written - n - 1 + j) % HISTORY
+        this.raw[d][i] = r0 + ((raw[d] - r0) * j) / n; this.ed[d][i] = e0 + ((edited[d] - e0) * j) / n
+        this.free[d][i] = free[d] ? 1 : 0
+      }
+    }
+    const { to } = this, labels = free.join()
+    if (labels !== this.labels) { this.labels = labels; to.dirty = true }
+    if (!to.begin(active)) return
+    const { g, w, h } = to, lane = h / this.nd
+    for (let d = 0; d < this.nd; d++) { if (d) hline(g, lane * d, w, LINE); hline(g, lane * (d + 0.5), w, MID) }
+    this.strip.draw(to, k)
+    for (let d = 0; d < this.nd; d++) {
+      const name = `z${d}${free[d] ? '  free' : ''}`, top = lane * d
       g.fillStyle = '#fffc'; g.fillRect(3, top + 3, g.measureText(name).width + 6, 13)
       g.fillStyle = INK; g.fillText(name, 6, top + 13)
-      g.font = MONO
     }
   }
 }
@@ -137,8 +198,12 @@ export class Timeline {
   dur = 0
   region: [number, number] = [0, 1] // fractions
   onRegion: (ls: number, le: number) => void = () => {}
+  private to: Surface
+  private still = document.createElement('canvas') // everything but the playhead
+  private key = ''
   private drag: { mode: 'new' | 'ls' | 'le'; anchor: number } | null = null
-  constructor(private c: HTMLCanvasElement) {
+  constructor(c: HTMLCanvasElement) {
+    this.to = new Surface(c)
     const fx = (e: PointerEvent) => { const r = c.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) }
     c.addEventListener('pointerdown', (e) => {
       if (!this.dur) return
@@ -166,6 +231,7 @@ export class Timeline {
   }
   private emit() { this.onRegion(this.region[0] * this.dur, this.region[1] * this.dur) }
   setData(pcm: Float32Array | null, sr: number) {
+    this.to.dirty = true; this.key = ''
     if (!pcm) { this.dur = 0; return }
     const B = 1600, mn = new Float32Array(B), mx = new Float32Array(B), step = pcm.length / B
     for (let b = 0; b < B; b++) {
@@ -176,11 +242,25 @@ export class Timeline {
     this.mn = mn; this.mx = mx; this.dur = pcm.length / sr; this.region = [0, 1]
   }
   draw(playFrac: number | null) {
-    const { g, w, h } = fit(this.c)
-    g.font = MONO
-    if (!this.dur) {
-      g.fillStyle = '#515151'; g.fillText('no file loaded: drop audio here', 10, h / 2 + 3); return
+    const { to } = this
+    if (!to.begin(true)) return
+    if (!this.dur) { to.g.fillStyle = GREY; to.g.fillText('no file loaded: drop audio here', 10, to.h / 2 + 3); return }
+    const key = [to.c.width, to.c.height, ...this.region].join()
+    if (key !== this.key) {
+      this.key = key
+      this.still.width = to.c.width; this.still.height = to.c.height
+      const g = this.still.getContext('2d')!
+      g.setTransform(to.d, 0, 0, to.d, 0, 0)
+      this.drawStill(g, to.w, to.h)
     }
+    to.g.drawImage(this.still, 0, 0, to.w, to.h)
+    if (playFrac === null) return
+    const x = Math.round(playFrac * to.w)
+    to.g.fillStyle = INK; to.g.fillRect(x, 0, 1, to.h)
+    to.g.beginPath(); to.g.moveTo(x - 3.5, 0); to.g.lineTo(x + 4.5, 0); to.g.lineTo(x + 0.5, 6); to.g.fill()
+  }
+  private drawStill(g: CanvasRenderingContext2D, w: number, h: number) {
+    g.font = MONO
     const mid = h / 2 + 4, amp = (h / 2 - 8) * 0.95, B = this.mn.length
     const [a, b] = this.region, whole = b - a > 0.999
     if (!whole) { g.fillStyle = '#ececec'; g.fillRect(a * w, 0, (b - a) * w, h) }
@@ -208,11 +288,6 @@ export class Timeline {
       g.beginPath(); g.moveTo(Math.round(a * w) + 0.5, 0); g.lineTo(Math.round(a * w) + 0.5, h); g.moveTo(Math.round(b * w) - 0.5, 0); g.lineTo(Math.round(b * w) - 0.5, h); g.stroke()
       g.fillStyle = INK; g.fillRect(a * w, h - 5, 6, 5); g.fillRect(b * w - 6, h - 5, 6, 5)
     }
-    if (playFrac !== null) {
-      const x = Math.round(playFrac * w) + 0.5
-      g.strokeStyle = INK; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke()
-      g.fillStyle = INK; g.beginPath(); g.moveTo(x - 4, 0); g.lineTo(x + 4, 0); g.lineTo(x, 6); g.fill()
-    }
   }
 }
 
@@ -229,7 +304,10 @@ export class FilterPad {
   private hpN: BiquadFilterNode; private lpN: BiquadFilterNode
   private freqs = new Float32Array(240); private m1 = new Float32Array(240); private m2 = new Float32Array(240); private ph = new Float32Array(240)
   private spec = new Float32Array(2048)
+  private level = new Float32Array(0) // what is shown: rises fast, falls slowly
+  private to: Surface
   constructor(private c: HTMLCanvasElement, private an: () => AnalyserNode | null, private interactive = true) {
+    this.to = new Surface(c)
     const oc = new OfflineAudioContext(1, 1, 44100)
     this.hpN = new BiquadFilterNode(oc, { type: 'highpass' }); this.lpN = new BiquadFilterNode(oc, { type: 'lowpass' })
     for (let i = 0; i < 240; i++) this.freqs[i] = xToF(i / 239)
@@ -246,34 +324,44 @@ export class FilterPad {
     c.addEventListener('pointerup', () => (this.drag = null))
     c.addEventListener('dblclick', (e) => {
       const k = near(e); if (!k) return
-      this[k] = k === 'hp' ? { f: 20, q: -3 } : { f: 20000, q: -3 }; this.onChange()
+      this[k] = k === 'hp' ? { f: 20, q: -3 } : { f: 20000, q: -3 }; this.to.dirty = true; this.onChange()
     })
   }
   private move(e: PointerEvent) {
     const r = this.c.getBoundingClientRect(), k = this.drag!
     const t = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height))
     this[k] = { f: xToF(t), q: Q0 + y * (Q1 - Q0) }
+    this.to.dirty = true
     this.onChange()
   }
-  draw(sr: number) {
-    const { g, w, h } = fit(this.c)
-    g.font = MONO
+  draw(sr: number, dt: number, active: boolean) {
+    if (!this.to.begin(active)) return
+    const { g, w, h } = this.to
     const X = (f: number) => fToX(f) * w, Y = (db: number) => h - ((db - DB0) / (DB1 - DB0)) * h
     g.lineWidth = 1; g.strokeStyle = '#e6e6e6'; g.fillStyle = '#515151'
     for (const f of [30, 50, 100, 200, 500, 1000, 2000, 5000, 10000]) { g.beginPath(); g.moveTo(Math.round(X(f)) + 0.5, 0); g.lineTo(Math.round(X(f)) + 0.5, h); g.stroke() }
     for (const db of [-24, -12, 0, 12]) { g.strokeStyle = db === 0 ? '#b8b8b8' : '#e6e6e6'; g.beginPath(); g.moveTo(0, Math.round(Y(db)) + 0.5); g.lineTo(w, Math.round(Y(db)) + 0.5); g.stroke() }
-    const an = this.an()
+    const an = this.an(), points = Math.ceil(w / 2) + 1
+    if (this.level.length !== points) this.level = new Float32Array(points)
     if (an) {
       an.getFloatFrequencyData(this.spec)
-      const nb = an.frequencyBinCount, bw = sr / 2 / nb
-      g.beginPath(); g.moveTo(0, h)
-      for (let px = 0; px <= w; px += 2) {
-        const f = xToF(px / w), b = Math.min(nb - 1, Math.round(f / bw)), b2 = Math.min(nb - 1, Math.round(xToF(Math.min(1, (px + 2) / w)) / bw))
-        let m = -120; for (let k = b; k <= Math.max(b, b2); k++) m = Math.max(m, this.spec[k])
-        g.lineTo(px, h - Math.max(0, Math.min(1, (m + 100) / 80)) * h * 0.9)
-      }
-      g.lineTo(w, h); g.closePath(); g.fillStyle = '#e4e4e4'; g.fill(); g.strokeStyle = '#a0a0a0'; g.stroke()
+      for (let i = 0; i < this.spec.length; i++) if (!(this.spec[i] > -120)) this.spec[i] = -120 // silence is -Infinity
     }
+    const bins = this.spec.length, bw = sr / 2 / bins, up = 1 - Math.exp(-dt / 0.03), down = 1 - Math.exp(-dt / 0.16)
+    g.beginPath(); g.moveTo(0, h)
+    for (let i = 0; i < points; i++) {
+      let db = -120
+      if (an) {
+        const from = xToF(i / (points - 1)) / bw, end = Math.min(bins - 1, xToF((i + 1) / (points - 1)) / bw)
+        const b = Math.min(bins - 2, Math.floor(from))
+        db = this.spec[b] + (this.spec[b + 1] - this.spec[b]) * Math.min(1, from - b) // between two bins
+        for (let q = b + 1; q <= end; q++) db = Math.max(db, this.spec[q])
+      }
+      const target = Math.max(0, Math.min(1, (db + 100) / 80))
+      this.level[i] += (target - this.level[i]) * (target > this.level[i] ? up : down)
+      g.lineTo((i / (points - 1)) * w, h - this.level[i] * h * 0.9)
+    }
+    g.lineTo(w, h); g.closePath(); g.fillStyle = '#e4e4e4'; g.fill(); g.strokeStyle = '#a0a0a0'; g.stroke()
     for (const f of [100, 1000, 10000]) {
       const t = f >= 1000 ? `${f / 1000}k` : `${f}`, tw = g.measureText(t).width
       g.fillStyle = '#fffe'; g.fillRect(X(f) + 2, h - 15, tw + 4, 11)
@@ -288,12 +376,17 @@ export class FilterPad {
     for (let i = 0; i < 240; i++) { const db = 20 * Math.log10(Math.max(1e-5, this.m1[i] * this.m2[i])); const px = (i / 239) * w, py = Y(Math.max(DB0, Math.min(DB1, db))); i ? g.lineTo(px, py) : g.moveTo(px, py) }
     g.lineWidth = 1.6; g.strokeStyle = INK; g.lineJoin = 'round'; g.stroke()
     const r = { width: w, height: h } as DOMRect
+    let first = { x: 0, y: 0, width: 0 }
     for (const k of ['hp', 'lp'] as const) {
       const px = Math.min(r.width - 10, Math.max(10, fToX(this[k].f) * w)), py = Math.min(h - 24, Math.max(10, h - ((this[k].q - Q0) / (Q1 - Q0)) * h))
       g.beginPath(); g.arc(px, py, 6, 0, 7); g.fillStyle = k === 'hp' ? INK : '#fff'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = INK; g.stroke()
       g.fillStyle = INK; g.font = MONO
       const f = this[k].f, lab = `${k.toUpperCase()} ${f >= 1000 ? (f / 1000).toFixed(1) + 'k' : Math.round(f)}Hz  ${this[k].q.toFixed(0)}dB`
-      g.fillText(lab, Math.min(w - g.measureText(lab).width - 4, Math.max(4, px - 40)), py < 22 ? py + 18 : py - 10)
+const width = g.measureText(lab).width, x = Math.min(w - width - 4, Math.max(4, px - 40))
+      let y = py < 22 ? py + 18 : py - 10
+      if (k === 'hp') first = { x, y, width }
+      else if (x < first.x + first.width + 8 && Math.abs(y - first.y) < 13) y = first.y > 30 ? first.y - 14 : first.y + 14 // both in the same place
+      g.fillText(lab, x, y)
     }
   }
 }

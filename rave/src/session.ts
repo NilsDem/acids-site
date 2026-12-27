@@ -75,7 +75,7 @@ export class Session {
   hp!: BiquadFilterNode
   lp!: BiquadFilterNode
   out!: GainNode // output gain
-  inAn!: AnalyserNode // input, post gain, pre filters (waveform + spectrum)
+  inAn!: AnalyserNode // input after gain and filters: what the model hears (waveform + spectrum)
   outAn!: AnalyserNode // final mix
   meter!: AnalyserNode
   private meterBuf = new Float32Array(2048)
@@ -157,10 +157,10 @@ export class Session {
     s.wet = new GainNode(s.ctx, { gain: 1 })
     s.out = new GainNode(s.ctx)
     s.dryDelay = new DelayNode(s.ctx, { maxDelayTime: 2 })
-    s.inAn = new AnalyserNode(s.ctx, { fftSize: 4096, smoothingTimeConstant: 0.5, minDecibels: -100, maxDecibels: -20 })
-    s.outAn = new AnalyserNode(s.ctx, { fftSize: 4096, smoothingTimeConstant: 0.5, minDecibels: -100, maxDecibels: -20 })
-    s.input.connect(s.inAn)
+    s.inAn = new AnalyserNode(s.ctx, { fftSize: 4096, smoothingTimeConstant: 0, minDecibels: -100, maxDecibels: -20 })
+    s.outAn = new AnalyserNode(s.ctx, { fftSize: 4096, smoothingTimeConstant: 0, minDecibels: -100, maxDecibels: -20 })
     s.input.connect(s.hp).connect(s.lp).connect(s.encNode.node)
+    s.lp.connect(s.inAn)
     s.input.connect(s.dryDelay).connect(s.dry).connect(s.out)
     s.out.connect(s.outAn)
     s.out.connect(s.ctx.destination)
