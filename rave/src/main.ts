@@ -50,7 +50,8 @@ showGain()
 new Knob($('outGainCell'), { label: 'Output gain', min: 0, max: 2, value: 1, def: 1, fmt: db, onChange: (v) => { st.outGain = v; if (s) s.out.gain.value = v } })
 new Knob($('mixCell'), { label: 'Dry / wet', min: 0, max: 1, value: 1, def: 1, fmt: (v) => `${Math.round(v * 100)}% wet`, onChange: (v) => { st.mix = v; s?.setMix(v) } })
 // One row per latent, next to its curve: x scale, + bias. At scale 0 only the bias is left.
-const TIMES = 'M24.5 24.5l7 7M31.5 24.5l-7 7', PLUS = 'M28 23.2v9.6M23.2 28h9.6' // in the middle of the dial
+const sign = (path: string) => `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${path}" stroke="currentColor" stroke-width="1.4"/></svg>`
+const TIMES = sign('M2 2l8 8M10 2l-8 8'), PLUS = sign('M6 .35v11.3M.35 6h11.3')
 const biasKnobs: Knob[] = []
 for (let d = 0; d < ND; d++) {
   const row = document.createElement('div'); row.className = 'op-row'

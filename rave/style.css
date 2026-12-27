@@ -77,11 +77,12 @@
 /* Latents: each curve with its own two dials */
 .lanes { display: flex; flex: 1 1 0; min-height: 0; }
 .ops { display: grid; flex: 0 0 85px; grid-template-rows: repeat(4, minmax(0, 1fr)); border-top: var(--line); border-left: var(--line); }
-.op-row { display: flex; align-items: center; justify-content: center; gap: 2px; min-height: 0; container-type: size; }
+.op-row { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 0; container-type: size; }
 .op-row + .op-row { border-top: var(--line); }
-.op-row .knob { width: 38px; }
-.op-row .knob svg { width: clamp(28px, 100cqh - 14px, 38px); height: clamp(28px, 100cqh - 14px, 38px); }
+.op-row .knob { width: 36px; }
+.op-row .knob svg { width: clamp(24px, 100cqh - 25px, 36px); height: clamp(24px, 100cqh - 25px, 36px); }
 .op-row .knob .val { font-size: 11px; line-height: 12px; }
+.op-row .knob .sign svg { width: 9px; height: 9px; }
 
 /* X/Y pad: every latent, y at the top left and x at the bottom right, the one in use in black */
 .xy { position: relative; display: flex; border-top: var(--line); }
