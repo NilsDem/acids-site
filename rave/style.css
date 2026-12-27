@@ -79,14 +79,14 @@
 .op-row .knob .val { font-size: 11px; line-height: 12px; }
 .op-row .knob .sign svg { width: 9px; height: 9px; }
 
-/* X/Y pad: every latent along each axis, the one in use in black */
-.xy { display: grid; grid-template: minmax(0, 1fr) 26px / 34px minmax(0, 1fr); border-top: var(--line); }
+/* X/Y pad: every latent, y at the top left and x at the bottom right, the one in use in black */
+.xy { position: relative; display: flex; border-top: var(--line); }
 .xy .sec { border-top: 0; }
 .xy canvas { cursor: crosshair; touch-action: none; }
-.axis { display: flex; min-width: 0; min-height: 0; }
-.axis-y { flex-direction: column; border-right: var(--line); }
-.axis-x { grid-column: 2; border-top: var(--line); }
-.axis button { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; color: var(--muted); font: 400 16px/1 var(--font-display); cursor: pointer; }
+.axis { position: absolute; z-index: 1; display: flex; border: var(--line); background: var(--paper); }
+.axis-y { top: 8px; left: 8px; flex-direction: column; }
+.axis-x { right: 8px; bottom: 8px; }
+.axis button { width: 24px; height: 22px; padding: 0; border: 0; background: none; color: var(--muted); font: 400 14px/1 var(--font-display); cursor: pointer; }
 .axis-y button + button { border-top: var(--line); }
 .axis-x button + button { border-left: var(--line); }
 .axis button:hover { color: var(--ink); }
