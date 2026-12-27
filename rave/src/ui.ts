@@ -1,6 +1,6 @@
 // Plain ink rotary knob (SVG): thin outline, needle, value arc.
 export type KnobOpts = {
-  label: string; bare?: boolean; min: number; max: number; value: number; def?: number
+  label: string; sign?: string; min: number; max: number; value: number; def?: number
   bipolar?: boolean; fmt?: (v: number) => string; onChange: (v: number) => void
 }
 const R = 21, C = 28, A0 = -135, A1 = 135
@@ -28,7 +28,7 @@ export class Knob {
     this.el.innerHTML = `<div class="val"></div><svg viewBox="0 0 56 56">${ticks}<path d="${arc(A0, A1)}" fill="none" stroke="#d4d4d4" stroke-width="1.5"/>
       <path class="f" fill="none" stroke="#050505" stroke-width="2.4"/><circle cx="28" cy="28" r="14" fill="#fff" stroke="#050505" stroke-width="1"/>
       <line class="n" x1="28" y1="28" stroke="#050505" stroke-width="1.5" stroke-linecap="round"/></svg>
-      ${o.bare ? '' : `<div class="lab">${o.label}</div>`}`
+      <div class="${o.sign ? 'sign' : 'lab'}">${o.sign ?? o.label}</div>`
     this.el.title = o.label
     this.val = this.el.querySelector('.val')!
     this.fill = this.el.querySelector('.f')!
@@ -63,9 +63,9 @@ export class Dropdown {
   private button = document.createElement('button')
   private menu = document.createElement('ul')
   private at = 0 // highlighted option
-  constructor(private select: HTMLSelectElement, up = false) {
+  constructor(private select: HTMLSelectElement) {
     const box = document.createElement('div')
-    box.className = up ? 'drop up' : 'drop'
+    box.className = 'drop'
     this.button.type = 'button'
     this.button.setAttribute('role', 'combobox')
     this.button.setAttribute('aria-haspopup', 'listbox')

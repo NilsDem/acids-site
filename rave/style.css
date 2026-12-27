@@ -18,7 +18,6 @@
 .drop { position: relative; min-width: 0; margin-left: -4px; font: 400 23px/1.2 var(--font-display); }
 .drop button { display: block; max-width: 100%; padding: 2px 26px 2px 4px; border: 0; overflow: hidden; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23050505'/%3E%3C/svg%3E") right 6px center no-repeat; color: var(--ink); font: inherit; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .drop ul { position: absolute; z-index: 10; top: calc(100% + 6px); left: -4px; min-width: calc(100% + 8px); max-height: 60vh; padding: 0; overflow-y: auto; border: var(--rule); background: var(--paper); list-style: none; }
-.drop.up ul { top: auto; bottom: calc(100% + 4px); }
 .drop li { padding: 6px 12px; font-size: 19px; white-space: nowrap; cursor: pointer; }
 .drop li[aria-selected="true"] { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 .drop li.at { background: var(--ink); color: var(--paper); }
@@ -72,22 +71,28 @@
 .knob .lab { color: var(--muted); font-size: 14px; line-height: 1.2; }
 /* Latents: each curve with its own two dials */
 .lanes { display: flex; flex: 1 1 0; min-height: 0; }
-.ops { display: grid; flex: none; grid-template-rows: repeat(4, minmax(0, 1fr)); border-top: var(--line); border-left: var(--line); }
-.op-row { display: grid; grid-template-columns: 20px 40px 20px 40px; align-items: center; justify-items: center; gap: 0 4px; padding: 0 8px; }
+.ops { display: grid; flex: 0 0 85px; grid-template-rows: repeat(4, minmax(0, 1fr)); border-top: var(--line); border-left: var(--line); }
+.op-row { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 0; container-type: size; }
 .op-row + .op-row { border-top: var(--line); }
-.op-row .knob svg { width: 32px; height: 32px; }
-.op-row .knob .val { font-size: 11px; line-height: 1.1; }
-.op { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid transparent; background: none; color: var(--ink); }
-button.op { border-color: var(--ink); cursor: pointer; }
-button.op.on { background: var(--ink); color: var(--paper); }
-.knob.dim { opacity: 0.25; }
+.op-row .knob { width: 36px; }
+.op-row .knob svg { width: clamp(24px, 100cqh - 25px, 36px); height: clamp(24px, 100cqh - 25px, 36px); }
+.op-row .knob .val { font-size: 11px; line-height: 12px; }
+.op-row .knob .sign svg { width: 9px; height: 9px; }
+
+/* X/Y pad: every latent along each axis, the one in use in black */
+.xy { display: grid; grid-template: minmax(0, 1fr) 26px / 34px minmax(0, 1fr); border-top: var(--line); }
+.xy .sec { border-top: 0; }
 .xy canvas { cursor: crosshair; touch-action: none; }
-.xy label { position: absolute; display: flex; align-items: center; gap: 7px; padding: 0 2px 0 5px; background: rgb(255 255 255 / 80%); }
-.xy .axis-y { top: 6px; left: 8px; }
-.xy .axis-x { right: 6px; bottom: 6px; }
-.xy .drop { font: 400 17px/1.2 var(--font-display); }
-.xy .drop li { font-size: 16px; }
-.xy .axis-x ul { right: 0; left: auto; }
+.axis { display: flex; min-width: 0; min-height: 0; }
+.axis-y { flex-direction: column; border-right: var(--line); }
+.axis-x { grid-column: 2; border-top: var(--line); }
+.axis button { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; color: var(--muted); font: 400 16px/1 var(--font-display); cursor: pointer; }
+.axis-y button + button { border-top: var(--line); }
+.axis-x button + button { border-left: var(--line); }
+.axis button:hover { color: var(--ink); }
+.axis button.on { background: var(--ink); color: var(--paper); }
+.axis button:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+.axis button.on:focus-visible { outline-color: var(--paper); }
 
 .bottom { display: grid; grid-template-columns: minmax(0, 1fr) 33.333%; min-height: 0; }
 .log { min-height: 0; padding-right: 1px; background: var(--rule-v); }

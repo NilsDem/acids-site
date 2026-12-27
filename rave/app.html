@@ -22,9 +22,10 @@
           <div class="sec"><canvas id="latView"></canvas></div>
           <div class="ops" id="latOps"></div>
         </div>
-        <div class="sec xy"><canvas id="xyPad"></canvas>
-          <label class="axis-y"><span class="cap">y</span><select id="yDim" aria-label="Latent on the vertical axis"><option>z0</option><option selected>z1</option><option>z2</option><option>z3</option></select></label>
-          <label class="axis-x"><span class="cap">x</span><select id="xDim" aria-label="Latent on the horizontal axis"><option selected>z0</option><option>z1</option><option>z2</option><option>z3</option></select></label>
+        <div class="xy">
+          <div class="axis axis-y" id="yAxis" role="group" aria-label="Latent on the vertical axis"></div>
+          <div class="sec"><canvas id="xyPad"></canvas></div>
+          <div class="axis axis-x" id="xAxis" role="group" aria-label="Latent on the horizontal axis"></div>
         </div>
       </section>
       <section class="panel">
