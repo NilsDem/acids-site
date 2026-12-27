@@ -27,8 +27,8 @@ export class Knob {
     for (let i = 0; i <= 10; i++) { const a = A0 + (i / 10) * (A1 - A0), [x0, y0] = pt(a, 24.5), [x1, y1] = pt(a, i % 5 ? 26 : 27.5); ticks += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#050505" stroke-width=".8"/>` }
     this.el.innerHTML = `<div class="val"></div><svg viewBox="0 0 56 56">${ticks}<path d="${arc(A0, A1)}" fill="none" stroke="#d4d4d4" stroke-width="1.5"/>
       <path class="f" fill="none" stroke="#050505" stroke-width="2.4"/><circle cx="28" cy="28" r="14" fill="#fff" stroke="#050505" stroke-width="1"/>
-      <line class="n" x1="28" y1="28" stroke="#050505" stroke-width="1.5" stroke-linecap="round"/></svg>
-      <div class="${o.sign ? 'sign' : 'lab'}">${o.sign ?? o.label}</div>`
+      <line class="n" stroke="#050505" stroke-width="1.8"/>${o.sign ? `<path d="${o.sign}" stroke="#050505" stroke-width="1.6"/>` : ''}</svg>
+      ${o.sign ? '' : `<div class="lab">${o.label}</div>`}`
     this.el.title = o.label
     this.val = this.el.querySelector('.val')!
     this.fill = this.el.querySelector('.f')!
@@ -51,7 +51,8 @@ export class Knob {
     const t = (this.value - o.min) / (o.max - o.min)
     const ang = A0 + t * (A1 - A0)
     this.fill.setAttribute('d', arc(o.bipolar ? 0 : A0, ang))
-    const [x, y] = pt(ang, 14)
+    const [x0, y0] = pt(ang, 8.5), [x, y] = pt(ang, 14) // a short mark at the rim: the middle is for the sign
+    this.needle.setAttribute('x1', String(x0)); this.needle.setAttribute('y1', String(y0))
     this.needle.setAttribute('x2', String(x)); this.needle.setAttribute('y2', String(y))
     this.val.textContent = (o.fmt ?? ((n) => n.toFixed(2)))(this.value)
     if (emit) o.onChange(this.value)
