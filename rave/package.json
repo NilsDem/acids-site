@@ -1,0 +1,17 @@
+{
+  "name": "acids-rave",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@anira-project/anira": "3.0.0-alpha.3"
+  },
+  "devDependencies": {
+    "@emnapi/core": "^1.10.0",
+    "@emnapi/runtime": "^1.10.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.8"
+  }
+}

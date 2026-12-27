@@ -84,12 +84,23 @@ Main text of the page, written in Markdown.
 
 To add a new page, duplicate an existing Markdown file in the right `content/` folder, edit the frontmatter and body. YouTube, Vimeo and `.mp4` addresses in `files` or `media` are embedded automatically.
 
+## RAVE
+
+The RAVE tab runs RAVE models in the browser. Its source is in `rave/`: `app.html` (the page), `style.css`, `src/` (the audio engine and the drawings). It is the only part that needs extra packages, and only if you want to use it on your computer:
+
+1. Run `npm run rave` once, and again after changing anything in `rave/src/`.
+2. Put the models in `rave/models/<id>/`, or make `rave/models` a link to the folder that has them. They are about 30 MB each and are never committed.
+3. Run `npm run dev` and open RAVE.
+
+`rave/models.json` gives the models their names and order. For the public site, put each model's files online at `<address>/<id>/` (on a host that allows requests from other sites) and set `rave_models: <address>` in `content/site.md`. Until then, the public site has no RAVE tab.
+
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | The site with the editor, at http://localhost:4173. It rebuilds when a file in `content/` changes; reload the page to see it. After changing a file in `scripts/`, stop it and start it again. |
 | `npm run preview` | The site as published, at http://localhost:4174/acids-site/ |
+| `npm run rave` | Installs and bundles the RAVE app |
 | `npm run build` | Writes the public site to `dist/` |
 | `npm run check` | Looks for broken links, missing files, drafts and editor code in `dist/` |
 

@@ -1,0 +1,256 @@
+import { CTL, DIMS, E, F, I, RING } from './bus'
+import { Session } from './session'
+import { Knob } from './ui'
+import { Clock, FilterPad, LatentView, Scope, Timeline } from './viz'
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+let s: Session | null = null
+let busy = false
+let fileData: { name: string; data: ArrayBuffer } | null = null
+let source: 'file' | 'mic' = 'file'
+const ND = 4
+
+// ---- console ------------------------------------------------------------------------------------
+const con = $('console')
+const log = (level: 'info' | 'warn' | 'error' | 'stat' | 'ok', msg: string) => {
+  const d = new Date(), p = (n: number, l = 2) => String(n).padStart(l, '0')
+  const row = document.createElement('div')
+  row.className = level
+  row.innerHTML = `<span class="t">${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}</span>`
+  row.appendChild(document.createTextNode(msg))
+  const stick = con.scrollTop + con.clientHeight >= con.scrollHeight - 24
+  con.appendChild(row)
+  while (con.childElementCount > 200) con.firstElementChild!.remove()
+  if (stick) con.scrollTop = con.scrollHeight
+}
+window.addEventListener('error', (e) => log('error', `${e.message}`))
+window.addEventListener('unhandledrejection', (e) => log('error', `unhandled: ${(e.reason as Error)?.message ?? e.reason}`))
+
+// ---- controls -----------------------------------------------------------------------------------
+const st = { inGain: 1, outGain: 1, mix: 1, scale: [1, 1, 1, 1], bias: [0, 0, 0, 0], free: [false, false, false, false] }
+const db = (v: number) => (v <= 0.0005 ? '-inf dB' : `${(20 * Math.log10(v)).toFixed(1)} dB`)
+new Knob($('inGainCell'), { label: 'Input gain', min: 0, max: 2, value: 1, def: 1, fmt: db, onChange: (v) => { st.inGain = v; if (s) s.input.gain.value = v } })
+new Knob($('outGainCell'), { label: 'Output gain', min: 0, max: 2, value: 1, def: 1, fmt: db, onChange: (v) => { st.outGain = v; if (s) s.out.gain.value = v } })
+new Knob($('mixCell'), { label: 'Dry / wet', min: 0, max: 1, value: 1, def: 1, fmt: (v) => `${Math.round(v * 100)}% wet`, onChange: (v) => { st.mix = v; s?.setMix(v) } })
+const latKnobs: { scale: Knob; bias: Knob; free: HTMLButtonElement }[] = []
+const setFree = (d: number, on: boolean) => {
+  st.free[d] = on
+  if (s) s.bus.edit[E.ctl + CTL.free0 + d] = on ? 1 : 0
+  latKnobs[d].free.classList.toggle('on', on)
+  latKnobs[d].scale.el.classList.toggle('dim', on)
+}
+for (let d = 0; d < ND; d++) {
+  const col = document.createElement('div'); col.className = 'latcol'
+  col.innerHTML = `<div class="hd">z${d}</div>`
+  $('latKnobs').appendChild(col)
+  const scale = new Knob(col, { label: 'Scale', min: 0, max: 3, value: 1, def: 1, onChange: (v) => { st.scale[d] = v; if (s) s.bus.edit[E.scale + d] = v } })
+  const bias = new Knob(col, { label: 'Bias / value', min: -4, max: 4, value: 0, def: 0, bipolar: true, onChange: (v) => { st.bias[d] = v; if (s) s.bus.edit[E.offset + d] = v } })
+  const free = document.createElement('button'); free.className = 'btn sm'; free.textContent = 'Free'; col.appendChild(free)
+  latKnobs.push({ scale, bias, free })
+  free.onclick = () => setFree(d, !st.free[d])
+}
+const pad = new FilterPad($('filterPad') as HTMLCanvasElement, () => s?.inAn ?? null)
+const applyFilters = () => {
+  if (!s) return
+  s.hp.frequency.value = pad.hp.f; s.hp.Q.value = pad.hp.q; s.lp.frequency.value = pad.lp.f; s.lp.Q.value = pad.lp.q
+}
+pad.onChange = applyFilters
+const applyState = (x: Session) => {
+  x.input.gain.value = st.inGain; x.out.gain.value = st.outGain; x.setMix(st.mix)
+  for (let d = 0; d < ND; d++) { x.bus.edit[E.scale + d] = st.scale[d]; x.bus.edit[E.offset + d] = st.bias[d]; x.bus.edit[E.ctl + CTL.free0 + d] = st.free[d] ? 1 : 0 }
+  applyFilters()
+}
+const num = (id: string) => +$<HTMLInputElement>(id).value
+$('dryDelay').onchange = () => s?.setDryDelayMs(num('dryDelay'))
+const syncMode = () => s?.setMode($<HTMLSelectElement>('mode').value as 'latest' | 'wait', num('waitMs'))
+$('mode').onchange = syncMode; $('waitMs').onchange = syncMode
+$('advBtn').onclick = (e) => { e.stopPropagation(); $('adv').classList.toggle('open') }
+window.addEventListener('keydown', (e) => {
+  const t = e.target as HTMLElement
+  if (e.code !== 'Space' || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable) return
+  e.preventDefault()
+  if (!s || busy) return
+  if (source === 'mic') { paused = !paused; s.input.gain.value = paused ? 0 : st.inGain }
+  else if (pcm) {
+    if (!paused) { pausedPos = s.playPos(); s.stopSource(); paused = true }
+    else { paused = false; void playSource(pausedPos) }
+  }
+  showState()
+})
+document.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('#adv,#advBtn')) $('adv').classList.remove('open') })
+
+// ---- source -------------------------------------------------------------------------------------
+const chip = $('fileChip')
+const clock = new Clock()
+const timeline = new Timeline($('timeline') as HTMLCanvasElement)
+let pcm: Float32Array | null = null, pcmSr = 44100
+let region: [number, number] | null = null
+let paused = false, pausedPos = 0
+const showState = () => {
+  $('playState').textContent = !s ? '' : source === 'mic' ? (paused ? 'muted' : 'live') : !pcm ? '' : paused ? 'paused' : 'playing'
+}
+const playSource = async (from?: number) => {
+  if (!s) return
+  if (from === undefined) paused = false
+  showState()
+  if (source === 'mic') {
+    try { await s.useMic(); s.input.gain.value = st.inGain; log('info', 'microphone input active') } catch (e) { log('error', `microphone: ${(e as Error).message}`) }
+    return
+  }
+  if (!pcm) { s.stopSource(); log('warn', 'no input file: drop an audio file onto the page or use Load…'); return }
+  const buf = s.ctx.createBuffer(1, pcm.length, pcmSr)
+  buf.copyToChannel(pcm as Float32Array<ArrayBuffer>, 0)
+  const [ls, le] = region ?? [0, buf.duration]
+  s.playBuffer(buf, ls, le, from)
+  log('info', `playing ${fileName} ${ls.toFixed(2)}-${le.toFixed(2)} s (looped)`)
+}
+timeline.onRegion = (ls, le) => { region = le - ls >= timeline.dur * 0.999 ? null : [ls, le]; if (s && source === 'file') void playSource() }
+let fileName = ''
+const setFile = async (f: File) => {
+  try {
+    const oc = new OfflineAudioContext(1, 1, 44100)
+    const buf = await oc.decodeAudioData(await f.arrayBuffer())
+    const mono = new Float32Array(buf.length)
+    for (let c = 0; c < buf.numberOfChannels; c++) buf.getChannelData(c).forEach((v, i) => (mono[i] += v / buf.numberOfChannels))
+    pcm = mono; pcmSr = buf.sampleRate; region = null; fileName = f.name
+    timeline.setData(pcm, pcmSr)
+    $('fileName').textContent = f.name
+    log('info', `loaded ${f.name}: ${buf.duration.toFixed(1)} s, ${buf.numberOfChannels} ch, ${buf.sampleRate} Hz`)
+    setSource('file')
+    void playSource()
+  } catch (e) { log('error', `decode ${f.name}: ${(e as Error).message}`) }
+}
+const setSource = (v: 'file' | 'mic') => {
+  source = v; paused = false; if (s) s.input.gain.value = st.inGain
+  document.querySelectorAll<HTMLButtonElement>('[data-src]').forEach((b) => b.classList.toggle('on', b.dataset.src === v))
+  $('inRow').classList.toggle('live', v === 'mic')
+}
+document.querySelectorAll<HTMLButtonElement>('[data-src]').forEach((b) => (b.onclick = () => { setSource(b.dataset.src as 'file' | 'mic'); void playSource() }))
+chip.onclick = () => $('file').click()
+$<HTMLInputElement>('file').onchange = (e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void setFile(f) }
+window.addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('drag') })
+window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('drag') })
+window.addEventListener('drop', (e) => {
+  e.preventDefault(); document.body.classList.remove('drag')
+  const f = e.dataTransfer?.files[0]; if (f) void setFile(f)
+})
+
+// ---- models -------------------------------------------------------------------------------------
+// The page lists the models and says where their files are (see raveModels in scripts/build.mjs).
+const sel = $<HTMLSelectElement>('model')
+const MODELS = document.querySelector<HTMLElement>('.rave')!.dataset.models!
+
+// ---- start / stop -------------------------------------------------------------------------------
+const btn = $<HTMLButtonElement>('start')
+const label = (t: string) => { btn.textContent = t }
+label('Run')
+let statTimer = 0
+const start = async () => {
+  if (busy || s) return
+  const id = sel.value
+  if (!id) { log('error', 'no model selected'); return }
+  if (!crossOriginIsolated) { log('error', 'this browser does not allow the shared memory RAVE needs: reload the page, or try a recent Chrome, Firefox or Safari outside private browsing'); return }
+  busy = true; btn.classList.add('busy'); label('Loading…')
+  const name = sel.selectedOptions[0].textContent
+  log('info', `loading model ${name} (${id}) ...`)
+  try {
+    const meta = await (await fetch(`${MODELS}${id}/rave_meta.json`)).json().catch(() => null)
+    s = await Session.create({
+      modelsUrl: `${MODELS}${id}/`,
+      threads: num('threads'),
+      mode: $<HTMLSelectElement>('mode').value as 'latest' | 'wait',
+      waitMs: num('waitMs'),
+      onMiss: $<HTMLSelectElement>('onMiss').value as 'zeros' | 'hold_last',
+      log,
+    })
+    log('ok', `model loaded: ${name}, sr ${meta?.sr ?? s.ctx.sampleRate} Hz, latent size ${meta?.latent_size ?? DIMS}, ${s.context.numInferenceThreads()} inference thread(s)`)
+    applyState(s)
+    lastRaw = lastUsed = 0
+    $<HTMLInputElement>('dryDelay').value = String(Math.round(s.dryDelay.delayTime.value * 1000))
+    $('outInfo').textContent = `${name}`
+    ;(window as any).__rave = { session: s, stats: () => s!.stats(), state: st }
+    await playSource()
+    btn.classList.add('running'); label('Stop')
+    statTimer = window.setInterval(report, 2000)
+  } catch (e) {
+    log('error', `start failed: ${(e as Error).stack ?? e}`)
+    try { await s?.destroy() } catch { /* */ }
+    s = null; label('Run')
+  }
+  busy = false; btn.classList.remove('busy')
+}
+const stop = async () => {
+  if (busy || !s) return
+  busy = true; btn.classList.add('busy')
+  clearInterval(statTimer)
+  const old = s; s = null
+  btn.classList.remove('running'); label('Stopping…')
+  try { await old.destroy() } catch (e) { log('error', `stop: ${(e as Error).message}`) }
+  log('info', 'stopped'); showState()
+  label('Run'); busy = false; btn.classList.remove('busy')
+  ;(window as any).__rave = undefined
+}
+btn.onclick = () => void (s ? stop() : start())
+sel.onchange = async () => {
+  if (s) { const was = sel.value; await stop(); sel.value = was; await start() }
+}
+
+const report = () => {
+  if (!s) return
+  const x = s.stats(), b = s.bus
+  const f = (n: number) => n.toFixed(1)
+  log('stat', `enc ${f(x.encMs.ema)}/${f(x.encMs.max)} ms  dec ${f(x.decMs.ema)}/${f(x.decMs.max)} ms  period ${f(x.encPeriodMs.last)}/${f(x.decPeriodMs.last)} ms  held ${x.held}  frames ${x.encFrames}/${x.decCalls}  rt err ${x.encRtError}/${x.decRtError}${s.ctx.state === 'running' ? '' : '  ctx ' + s.ctx.state}`)
+  if (x.encRtError || x.decRtError) log('error', `anira rt errors: enc ${x.encRtError} dec ${x.decRtError}`)
+  b.f32[F.encMax] = 0; b.f32[F.decMax] = 0
+}
+
+// ---- render loop --------------------------------------------------------------------------------
+const inAn = () => s?.inAn ?? null, outAn = () => s?.outAn ?? null
+const inScope = new Scope($('inScope') as HTMLCanvasElement, inAn, clock)
+const outScope = new Scope($('outScope') as HTMLCanvasElement, outAn, clock)
+const micScope = new Scope($('micScope') as HTMLCanvasElement, inAn, clock, false)
+const outPad = new FilterPad($('outPad') as HTMLCanvasElement, outAn, false)
+const lat = new LatentView($('latView') as HTMLCanvasElement, ND, clock)
+let lastRaw = 0, lastUsed = 0
+type Track = { prev: Float32Array; cur: Float32Array; t: number; period: number; out: Float32Array }
+const mkTrack = (): Track => ({ prev: new Float32Array(ND), cur: new Float32Array(ND), t: 0, period: 46, out: new Float32Array(ND) })
+const tr = { raw: mkTrack(), ed: mkTrack() }
+const advance = (k: Track, seq: number, last: number, ring: Float32Array, now: number) => {
+  if (seq !== last && seq > 0) {
+    const slot = ((seq - 1) % RING) * DIMS
+    k.prev.set(k.cur)
+    for (let d = 0; d < ND; d++) k.cur[d] = ring[slot + d]
+    if (last === 0) k.prev.set(k.cur)
+    if (k.t) k.period += 0.2 * (Math.min(120, now - k.t) - k.period)
+    k.t = now
+  }
+  const a = Math.min(1, (now - k.t) / k.period)
+  for (let d = 0; d < ND; d++) k.out[d] = k.prev[d] + (k.cur[d] - k.prev[d]) * a
+}
+let tPrev = performance.now()
+const loop = (now: number) => {
+  clock.tick((now - tPrev) / 1000); tPrev = now
+  const sr = s?.ctx.sampleRate ?? 44100
+  inScope.frame(sr); outScope.frame(sr);
+  if (source === 'mic') micScope.frame(sr)
+  else timeline.draw(s && pcm ? (paused ? pausedPos : s.playPos()) / timeline.dur : null)
+  if (s) {
+    const seq = s.bus.i32[I.encSeq], used = s.bus.i32[I.decCalls]
+    advance(tr.raw, seq, lastRaw, s.bus.raw, now); advance(tr.ed, used, lastUsed, s.bus.used, now)
+    lastRaw = seq; lastUsed = used
+    lat.frame(tr.raw.out, tr.ed.out, st.free)
+  } else lat.frame(null, null, st.free)
+  pad.draw(sr); outPad.draw(sr)
+  requestAnimationFrame(loop)
+}
+requestAnimationFrame(loop)
+const dbs = (v: number) => (v < 1e-4 ? '-inf' : (20 * Math.log10(v)).toFixed(1))
+setInterval(() => {
+  if (!s) return
+  const x = s.stats()
+  $('rdLevel').innerHTML = `${dbs(x.outRms)}<small>dB rms</small>`
+  $('rdPeak').textContent = dbs(outScope.peak)
+  $('rdEnc').textContent = x.encMs.ema.toFixed(1); $('rdDec').textContent = x.decMs.ema.toFixed(1)
+  $('rdPer').textContent = x.encPeriodMs.last.toFixed(1); $('rdHeld').textContent = String(x.held)
+  $('rdErr').textContent = String(x.encRtError + x.decRtError)
+}, 250)

@@ -12,6 +12,8 @@ import { fail, sendFile } from "./files.mjs";
 
 const PORT = Number(process.env.PORT || 4173);
 
+// Lets the RAVE engine share memory between threads. On GitHub Pages, rave/sw.js adds these.
+const ISOLATION = { "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp" };
 const IMAGE_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/svg+xml": "svg", "image/gif": "gif" };
 
 // What the editor shows for each section, in order.
@@ -320,7 +322,12 @@ export async function serve({ root, contentDir, distDir, sections, build, parseF
 
   async function file(request, response, url) {
     await building;
-    await sendFile(request, response, distDir, url.pathname);
+    if (!url.pathname.startsWith("/rave/")) return sendFile(request, response, distDir, url.pathname);
+    // The models stay in rave/models/<id>/, or in its "anira" folder as the exporter writes them.
+    const [, id, name] = /^\/rave\/models\/([^/]+)\/([^/]+)$/.exec(url.pathname) || [];
+    const model = id && join(root, "rave/models", decodeURIComponent(id));
+    if (model) return sendFile(request, response, await exists(join(model, "anira")) ? join(model, "anira") : model, `/${name}`, ISOLATION);
+    await sendFile(request, response, distDir, url.pathname, ISOLATION);
   }
 
   const server = createServer(async (request, response) => {

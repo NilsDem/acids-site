@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { mkdir, readFile, readdir, rm, stat, writeFile, copyFile as copy } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile, copyFile as copy } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -358,10 +358,14 @@ function list(section, site, selected) {
   }).filter(Boolean).join("\n      ");
 }
 
+// The public site only has the RAVE tab once "rave_models" in site.md says where the models are online.
+const hasRave = (site) => preview || Boolean(site.rave_models);
+
 // Separation lines: one black, one grey, two grey, or two cut from the squares' own lines.
 const LINES = ["black", "single", "double", "drawn"];
 
-function pageShell({ title, description, body, sections, site, current = "" }) {
+// "head" replaces the scripts of the normal pages.
+function pageShell({ title, description, body, sections, site, current = "", head = "" }) {
   const menu = site.menu === "top" ? "top" : "side";
   const scroll = site.background_scroll === false ? "off" : "on";
   const line = LINES.includes(site.line) ? site.line : "single";
@@ -377,8 +381,8 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
   <meta name="description" content="${escapeHtml(description || "ACIDS")}" />
   <link rel="stylesheet" href="/styles.css?v=${version}">
   ${preview ? `<script>for (const key of ["menu", "scroll", "line", "fade", "lighten", "credit", "edit"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
-  <script src="/site.js?v=${version}" defer></script>
-  ${preview ? `<link rel="stylesheet" href="/editor.css?v=${version}">
+  ${head || `<script src="/site.js?v=${version}" defer></script>`}
+  ${preview && !head ? `<link rel="stylesheet" href="/editor.css?v=${version}">
   <script src="/editor.js?v=${version}" defer></script>` : ""}
 </head>
 <body>
@@ -386,8 +390,9 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
     <a class="brand" href="/"><img src="/assets/logo/acids-logo-transparent.png" alt="ACIDS"></a>
     <nav aria-label="Main navigation">
       ${sections.map(({ id, label }) => `<a href="/${id}/"${id === current ? ' aria-current="page"' : ""}>${label}</a>`).join("\n      ")}
+      ${hasRave(site) ? `<a class="app-link" href="/rave/"${current === "rave" ? ' aria-current="page"' : ""}>RAVE</a>` : ""}
     </nav>
-    ${preview ? `<div class="menu-switch" role="group" aria-label="Preview options">
+    ${preview && !head ? `<div class="menu-switch" role="group" aria-label="Preview options">
       <div><button type="button" data-set="menu" data-value="side">Side</button><button type="button" data-set="menu" data-value="top">Top</button></div>
       <div class="line-options">${LINES.map((line) => `<button type="button" data-set="line" data-value="${line}">${line}</button>`).join("")}</div>
       <div title="Font of the artist and date"><button type="button" data-set="credit" data-value="text">Text</button><button type="button" data-set="credit" data-value="mono">Mono</button></div>
@@ -400,6 +405,49 @@ function pageShell({ title, description, body, sections, site, current = "" }) {
   ${body}
 </body>
 </html>`;
+}
+
+// The RAVE page: rave/app.html in the site's own shell. Always a full page load, never swapped in
+// place, because its engine needs browser isolation (rave/sw.js) that the other pages can't have.
+async function ravePage(sections, site) {
+  const built = await stat(join(root, "rave/dist/rave.js")).then(() => true, () => false);
+  if (!built && !preview) throw new Error('RAVE is not built: run "npm run rave".');
+  const models = await raveModels();
+  const app = (await readFile(join(root, "rave/app.html"), "utf8")).trim()
+    .replace("{{models}}", models.map(({ id, name }) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join("") || '<option value="">no models</option>');
+  return pageShell({
+    title: "RAVE / ACIDS",
+    description: "Play with RAVE models in the browser.",
+    body: built
+      ? `<main class="rave" data-models="${escapeHtml(preview ? "/rave/models/" : `${site.rave_models.replace(/\/$/, "")}/`)}">
+    ${app}
+  </main>`
+      : `<main class="rave-missing"><h1>RAVE</h1><p>The RAVE app isn't installed on this computer yet. Stop the site, run <code>npm run rave</code> once, then start it again.</p></main>`,
+    head: `<link rel="stylesheet" href="/rave/style.css?v=${version}">
+  ${built ? `<script src="/rave/isolate.js?v=${version}"></script>
+  <script type="module" src="/rave/app/rave.js?v=${version}"></script>` : ""}`,
+    sections,
+    site,
+    current: "rave",
+  });
+}
+
+// In rave/models.json; the preview lists the ones found in rave/models/, named or not.
+async function raveModels() {
+  const named = JSON.parse(await readFile(join(root, "rave/models.json"), "utf8"));
+  if (!preview) return named;
+  const found = (await readdir(join(root, "rave/models")).catch(() => [])).filter((name) => !name.startsWith("."));
+  return [...named.filter(({ id }) => found.includes(id)), ...found.filter((id) => !named.some((model) => model.id === id)).map((id) => ({ id, name: id }))];
+}
+
+async function buildRave(sections, site) {
+  const dir = join(distDir, "rave");
+  await mkdir(join(dir, "app"), { recursive: true });
+  for (const file of ["style.css", "isolate.js", "sw.js"]) await copyFile(join(root, "rave", file), join(dir, file));
+  await cp(join(root, "rave/dist"), join(dir, "app"), { recursive: true, mode: constants.COPYFILE_FICLONE }).catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+  });
+  await writeFile(join(dir, "index.html"), withBase(await ravePage(sections, site)), "utf8");
 }
 
 async function copyAssets() {
@@ -472,6 +520,8 @@ async function build() {
   if (preview) for (const file of ["editor.js", "editor.css"]) await copyFile(join(root, "scripts", file), join(distDir, file));
   await writeFile(join(distDir, "styles.css"), css, "utf8");
   await copyFile(join(root, "scripts/site.js"), join(distDir, "site.js"));
+
+  if (hasRave(site)) await buildRave(sections, site);
 
   for (const section of sections) {
     await mkdir(join(distDir, section.id), { recursive: true });
@@ -594,6 +644,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 [data-menu="top"] .menu nav { gap: 26px; }
 .menu nav a { padding-bottom: 2px; text-decoration: none; border-bottom: 1px solid transparent; }
 .menu nav a:hover, .menu nav a[aria-current] { border-bottom-color: var(--ink); }
+[data-menu="side"] .app-link { margin-top: 36px; }
+[data-menu="top"] .app-link { margin-left: 26px; }
 .menu-switch { display: flex; gap: 8px; font: 600 10px/1 var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; }
 [data-menu="side"] .menu-switch { flex-direction: column; margin: auto -10px 0 0; }
 [data-menu="top"] .menu-switch { align-items: center; margin-left: auto; }
@@ -662,6 +714,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
   body, [data-menu] body { display: grid; grid-template: auto 1fr / minmax(0, 1fr); height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
   [data-menu] .menu { flex-direction: column; align-items: stretch; gap: 14px; padding: 14px var(--pad) 18px; background: var(--rule-h); }
   [data-menu] .menu nav { flex-direction: row; flex-wrap: wrap; gap: 8px 14px; font-size: 16px; }
+  [data-menu] .app-link { margin: 0; }
   .brand { align-self: flex-start; }
   .menu-switch { display: none; }
   .split { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }

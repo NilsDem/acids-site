@@ -1,0 +1,55 @@
+<header class="top">
+      <h1>RAVE</h1>
+      <select id="model" aria-label="Model">{{models}}</select>
+      <button class="btn" id="advBtn">Settings</button>
+      <button class="btn" id="start">Run</button>
+      <div class="pop" id="adv">
+        <h2>Engine settings</h2>
+        <label><span class="cap">inference threads</span><select id="threads"><option value="2" selected>2 (pipelined)</option><option value="1">1 (serialised)</option></select></label>
+        <label><span class="cap">latent hand-off</span><select id="mode"><option value="latest" selected>latest</option><option value="wait">wait</option></select></label>
+        <label><span class="cap">wait (ms)</span><input id="waitMs" type="number" value="20" min="0" max="45"></label>
+        <label><span class="cap">late block</span><select id="onMiss"><option value="zeros">silence</option><option value="hold_last" selected>hold last</option></select></label>
+        <label class="wide"><span class="cap">dry delay (ms, live)</span><input id="dryDelay" type="number" value="0" step="1"></label>
+        <p class="wide">Threads, hand-off, wait and late block apply on the next run.</p>
+      </div>
+    </header>
+    <div class="cols">
+      <section class="panel" id="inPanel">
+        <div class="ph"><h2>Input</h2><span class="info" id="playState"></span>
+          <button class="btn sm on" data-src="file">File</button><button class="btn sm" data-src="mic">Mic</button><button class="btn sm" id="fileChip" title="Drop an audio file anywhere, or click to choose one">Load…</button>
+          <input id="file" type="file" accept="audio/*" hidden></div>
+        <div class="row" id="inRow">
+          <div class="sec" id="fileWrap"><canvas id="timeline"></canvas><span class="tag" id="fileName">drag to loop a part</span></div>
+          <div class="sec" id="micWrap"><canvas id="micScope"></canvas><span class="tag">live input</span></div>
+          <div class="cell" id="inGainCell"></div>
+        </div>
+        <div class="sec"><canvas id="inScope"></canvas><span class="tag">waveform</span></div>
+        <div class="sec spectrum"><canvas id="filterPad"></canvas><span class="tag">spectrum</span></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Latents</h2></div>
+        <div class="sec"><canvas id="latView"></canvas></div>
+        <div class="latents" id="latKnobs"></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Output</h2><span class="info" id="outInfo"></span></div>
+        <div class="row">
+          <div class="sec level"><span class="cap">output level</span><span class="big" id="rdLevel">-</span></div>
+          <div class="cell" id="mixCell"></div>
+          <div class="cell" id="outGainCell"></div>
+        </div>
+        <div class="sec"><canvas id="outScope"></canvas><span class="tag">waveform</span></div>
+        <div class="sec spectrum"><canvas id="outPad"></canvas><span class="tag">spectrum</span></div>
+      </section>
+    </div>
+    <div class="bottom">
+      <div class="log"><div class="console" id="console"></div></div>
+      <div class="stats">
+        <div><span class="cap">encoder ms</span><span class="big" id="rdEnc">-</span></div>
+        <div><span class="cap">decoder ms</span><span class="big" id="rdDec">-</span></div>
+        <div><span class="cap">frame ms</span><span class="big" id="rdPer">-</span></div>
+        <div><span class="cap">peak dB</span><span class="big" id="rdPeak">-</span></div>
+        <div><span class="cap">held frames</span><span class="big" id="rdHeld">-</span></div>
+        <div><span class="cap">errors</span><span class="big" id="rdErr">-</span></div>
+      </div>
+    </div>

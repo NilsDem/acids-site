@@ -211,7 +211,7 @@ async function show(url) {
 history.scrollRestoration = "manual";
 document.addEventListener("click", (event) => {
   const link = event.target.closest(".menu a, .entry, .back");
-  if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!link || link.matches(".app-link") || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   if (samePath(link)) return;
   history.pushState(null, "", link.href);

@@ -7,12 +7,12 @@ import { extname, join, sep } from "node:path";
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".gif": "image/gif",
-  ".mp4": "video/mp4", ".otf": "font/otf", ".ttf": "font/ttf",
+  ".mp4": "video/mp4", ".otf": "font/otf", ".ttf": "font/ttf", ".wasm": "application/wasm", ".json": "application/json",
 };
 
 export const fail = (status, message) => Object.assign(new Error(message), { status });
 
-export async function sendFile(request, response, dir, pathname) {
+export async function sendFile(request, response, dir, pathname, extraHeaders = {}) {
   let path = join(dir, decodeURIComponent(pathname));
   if (path !== dir && !path.startsWith(dir + sep)) throw fail(404, "Not found");
   let info = await stat(path).catch(() => { throw fail(404, "Not found"); });
@@ -25,7 +25,7 @@ export async function sendFile(request, response, dir, pathname) {
     path = join(path, "index.html");
     info = await stat(path).catch(() => { throw fail(404, "Not found"); });
   }
-  const headers = { "content-type": TYPES[extname(path)] || "application/octet-stream", "cache-control": "no-cache", "accept-ranges": "bytes" };
+  const headers = { "content-type": TYPES[extname(path)] || "application/octet-stream", "cache-control": "no-cache", "accept-ranges": "bytes", ...extraHeaders };
   // Videos are read in parts.
   const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range || "") || [];
   const start = Number(from || 0);
