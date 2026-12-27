@@ -75,7 +75,8 @@ export class Session {
   hp!: BiquadFilterNode
   lp!: BiquadFilterNode
   out!: GainNode // output gain
-  inAn!: AnalyserNode // input after gain and filters: what the model hears (waveform + spectrum)
+  feedback!: GainNode // model output added to its own input
+  inAn!: AnalyserNode // input after gain, feedback and filters: what the model hears (waveform + spectrum)
   outAn!: AnalyserNode // final mix
   meter!: AnalyserNode
   private meterBuf = new Float32Array(2048)
@@ -166,6 +167,11 @@ export class Session {
     s.out.connect(s.ctx.destination)
     s.meter = new AnalyserNode(s.ctx, { fftSize: 2048 })
     s.decNode.node.connect(s.wet).connect(s.out)
+    // Feedback: before the filters, so that they shape it too. No loop in the audio graph: the latents travel through the bus.
+    // The soft limit (tanh, transparent at low level) keeps it from growing without end.
+    const reach = 4, curve = Float32Array.from({ length: 8193 }, (_, i) => Math.tanh(reach * (i / 4096 - 1)))
+    s.feedback = new GainNode(s.ctx, { gain: 0 })
+    s.decNode.node.connect(new GainNode(s.ctx, { gain: 1 / reach })).connect(new WaveShaperNode(s.ctx, { curve })).connect(s.feedback).connect(s.hp)
     s.decNode.node.connect(s.meter) // meter taps the raw decoder output
     for (const [n, r] of [['encoder', s.encReport], ['decoder', s.decReport]] as const) {
       const p = r.plans()[(n === 'encoder' ? s.enc : s.dec).getPlan()]

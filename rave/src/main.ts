@@ -27,7 +27,7 @@ window.addEventListener('error', (e) => log('error', `${e.message}`))
 window.addEventListener('unhandledrejection', (e) => log('error', `unhandled: ${(e.reason as Error)?.message ?? e.reason}`))
 
 // ---- controls -----------------------------------------------------------------------------------
-const st = { inGain: 1, outGain: 1, mix: 1, scale: [1, 1, 1, 1], bias: [0, 0, 0, 0] }
+const st = { inGain: 1, outGain: 1, mix: 1, feedback: 0, scale: [1, 1, 1, 1], bias: [0, 0, 0, 0] }
 const db = (v: number) => (v <= 0.0005 ? '-inf dB' : `${(20 * Math.log10(v)).toFixed(1)} dB`)
 const inGain = $<HTMLInputElement>('inGain')
 // 0 dB sits at 70% of the way, +6 dB at the end. Marks like the dials: one every tenth, longer at both ends and at 0 dB.
@@ -48,6 +48,7 @@ inGain.oninput = () => {
 inGain.ondblclick = () => { inGain.value = String(UNITY); inGain.oninput!(new Event('input')) }
 showGain()
 new Knob($('outGainCell'), { label: 'Output gain', min: 0, max: 2, value: 1, def: 1, fmt: db, onChange: (v) => { st.outGain = v; if (s) s.out.gain.value = v } })
+new Knob($('feedbackCell'), { label: 'Feedback', min: 0, max: 1, value: 0, def: 0, fmt: (v) => `${Math.round(v * 100)}%`, onChange: (v) => { st.feedback = v; if (s) s.feedback.gain.value = v } })
 new Knob($('mixCell'), { label: 'Dry / wet', min: 0, max: 1, value: 1, def: 1, fmt: (v) => `${Math.round(v * 100)}% wet`, onChange: (v) => { st.mix = v; s?.setMix(v) } })
 // One row per latent, next to its curve: x scale, + bias. At scale 0 only the bias is left.
 const sign = (path: string) => `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${path}" stroke="currentColor" stroke-width="1.4"/></svg>`
@@ -66,7 +67,7 @@ const applyFilters = () => {
 }
 pad.onChange = applyFilters
 const applyState = (x: Session) => {
-  x.input.gain.value = st.inGain; x.out.gain.value = st.outGain; x.setMix(st.mix)
+  x.input.gain.value = st.inGain; x.out.gain.value = st.outGain; x.feedback.gain.value = st.feedback; x.setMix(st.mix)
   for (let d = 0; d < ND; d++) { x.bus.edit[E.scale + d] = st.scale[d]; x.bus.edit[E.offset + d] = st.bias[d] }
   applyFilters()
 }
