@@ -1,19 +1,4 @@
-<header class="top">
-      <h1>RAVE</h1>
-      <select id="model" aria-label="Model">{{models}}</select>
-      <button class="btn" id="advBtn">Settings</button>
-      <button class="btn" id="start">Run</button>
-      <div class="pop" id="adv">
-        <h2>Engine settings</h2>
-        <label><span class="cap">inference threads</span><select id="threads"><option value="2" selected>2 (pipelined)</option><option value="1">1 (serialised)</option></select></label>
-        <label><span class="cap">latent hand-off</span><select id="mode"><option value="latest" selected>latest</option><option value="wait">wait</option></select></label>
-        <label><span class="cap">wait (ms)</span><input id="waitMs" type="number" value="20" min="0" max="45"></label>
-        <label><span class="cap">late block</span><select id="onMiss"><option value="zeros">silence</option><option value="hold_last" selected>hold last</option></select></label>
-        <label class="wide"><span class="cap">dry delay (ms, live)</span><input id="dryDelay" type="number" value="0" step="1"></label>
-        <p class="wide">Threads, hand-off, wait and late block apply on the next run.</p>
-      </div>
-    </header>
-    <div class="cols">
+<div class="cols">
       <section class="panel" id="inPanel">
         <div class="ph"><h2>Input</h2><span class="info" id="playState"></span>
           <button class="btn sm on" data-src="file">File</button><button class="btn sm" data-src="mic">Mic</button><button class="btn sm" id="fileChip" title="Drop an audio file anywhere, or click to choose one">Load…</button>
@@ -27,7 +12,7 @@
         <div class="sec spectrum"><canvas id="filterPad"></canvas><span class="tag">spectrum</span></div>
       </section>
       <section class="panel">
-        <div class="ph"><h2>Latents</h2></div>
+        <div class="ph"><select id="model" aria-label="Model">{{models}}</select></div>
         <div class="sec"><canvas id="latView"></canvas></div>
         <div class="latents" id="latKnobs"></div>
       </section>
@@ -44,7 +29,20 @@
     </div>
     <div class="bottom">
       <div class="log"><div class="console" id="console"></div></div>
-      <div class="stats">
+      <div class="controls">
+        <button class="btn" id="advBtn">Settings</button>
+        <button class="btn" id="start">Run</button>
+        <div class="pop" id="adv">
+          <h2>Engine settings</h2>
+          <label><span class="cap">inference threads</span><select id="threads"><option value="2" selected>2 (pipelined)</option><option value="1">1 (serialised)</option></select></label>
+          <label><span class="cap">latent hand-off</span><select id="mode"><option value="latest" selected>latest</option><option value="wait">wait</option></select></label>
+          <label><span class="cap">wait (ms)</span><input id="waitMs" type="number" value="20" min="0" max="45"></label>
+          <label><span class="cap">late block</span><select id="onMiss"><option value="zeros">silence</option><option value="hold_last" selected>hold last</option></select></label>
+          <label class="wide"><span class="cap">dry delay (ms, live)</span><input id="dryDelay" type="number" value="0" step="1"></label>
+          <p class="wide">Threads, hand-off, wait and late block apply on the next run.</p>
+        </div>
+      </div>
+      <div class="stats" hidden>
         <div><span class="cap">encoder ms</span><span class="big" id="rdEnc">-</span></div>
         <div><span class="cap">decoder ms</span><span class="big" id="rdDec">-</span></div>
         <div><span class="cap">frame ms</span><span class="big" id="rdPer">-</span></div>
