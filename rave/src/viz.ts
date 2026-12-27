@@ -436,7 +436,7 @@ export class FilterPad {
     let first = { x: 0, y: 0, width: 0 }
     for (const k of ['hp', 'lp'] as const) {
       const [px, py] = this.handle(k, w, h), { f, q } = this[k]
-      g.beginPath(); g.arc(px, py, 9, 0, 7); g.fillStyle = k === 'hp' ? INK : '#fff'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = INK; g.stroke()
+      g.beginPath(); g.arc(px, py, 9, 0, 7); g.fillStyle = INK; g.fill()
       const lab = `${k.toUpperCase()} ${f === OFF[k] ? 'off' : `${f >= 1000 ? (f / 1000).toFixed(1) + 'k' : Math.round(f)}Hz  ${q.toFixed(0)}dB`}`
       const width = g.measureText(lab).width, x = Math.min(w - width - 4, Math.max(4, px - width / 2))
       let y = py + 23

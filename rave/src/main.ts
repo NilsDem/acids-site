@@ -50,14 +50,14 @@ showGain()
 new Knob($('outGainCell'), { label: 'Output gain', min: 0, max: 2, value: 1, def: 1, fmt: db, onChange: (v) => { st.outGain = v; if (s) s.out.gain.value = v } })
 new Knob($('feedbackCell'), { label: 'Feedback', min: 0, max: 1, value: 0, def: 0, fmt: (v) => `${Math.round(v * 100)}%`, onChange: (v) => { st.feedback = v; if (s) s.feedback.gain.value = v } })
 new Knob($('mixCell'), { label: 'Dry / wet', min: 0, max: 1, value: 1, def: 1, fmt: (v) => `${Math.round(v * 100)}% wet`, onChange: (v) => { st.mix = v; s?.setMix(v) } })
-// One row per latent, next to its curve: x scale, + bias. At scale 0 only the bias is left.
+// One row per latent, next to its curve: x scale, + bias. At scale 0 only the bias is left; below, the latent is upside down.
 const sign = (path: string) => `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${path}" stroke="currentColor" stroke-width="1.4"/></svg>`
 const TIMES = sign('M2 2l8 8M10 2l-8 8'), PLUS = sign('M6 .35v11.3M.35 6h11.3')
 const biasKnobs: Knob[] = []
 for (let d = 0; d < ND; d++) {
   const row = document.createElement('div'); row.className = 'op-row'
   $('latOps').appendChild(row)
-  new Knob(row, { label: `z${d} scale`, sign: TIMES, min: 0, max: 3, value: 1, def: 1, onChange: (v) => { st.scale[d] = v; if (s) s.bus.edit[E.scale + d] = v } })
+  new Knob(row, { label: `z${d} scale`, sign: TIMES, min: -3, max: 3, value: 1, def: 1, bipolar: true, onChange: (v) => { st.scale[d] = v; if (s) s.bus.edit[E.scale + d] = v } })
   biasKnobs.push(new Knob(row, { label: `z${d} bias`, sign: PLUS, min: -4, max: 4, value: 0, def: 0, bipolar: true, onChange: (v) => { st.bias[d] = v; if (s) s.bus.edit[E.offset + d] = v } }))
 }
 const pad = new FilterPad($('filterPad') as HTMLCanvasElement, () => s?.inAn ?? null)

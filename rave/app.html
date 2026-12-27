@@ -14,7 +14,7 @@
           </div>
         </div>
         <div class="sec wave"><canvas id="inScope"></canvas></div>
-        <div class="sec spectrum" data-help="filters"><canvas id="filterPad"></canvas></div>
+        <div class="sec spectrum"><canvas id="filterPad"></canvas></div>
       </section>
       <section class="panel" data-help="model">
         <div class="ph"><h2>Model</h2><select id="model" aria-label="Model">{{models}}</select><button class="btn" id="start">Run</button></div>
@@ -40,30 +40,8 @@
       </section>
     </div>
     <div class="bottom">
-      <div class="log"><div class="console" id="console"></div></div>
-      <div class="controls">
-        <!-- What each part does: shown when the pointer is over the part with the same data-help -->
-        <div class="help" id="help">
-          <article class="on"><h2>RAVE</h2>
-            <p>A neural network that remakes any sound in the style of the sounds it was trained on. Load a sound, choose a model and press Run.</p>
-            <p>Move over a part of the page to see what it does.</p></article>
-          <article id="help-input"><h2>Input</h2>
-            <p>Drop an audio file on the page, press Load, or use your microphone. Drag across the waveform to loop a part of it.</p>
-            <p>The slider sets how loud the sound goes into the model. Space plays and pauses.</p></article>
-          <article id="help-filters"><h2>Filters</h2>
-            <p>Choose which frequencies the model hears. Drag the black handle (HP) to cut the lows, the white one (LP) to cut the highs.</p>
-            <p>Higher up, a handle boosts the sound around its frequency. Double-click to reset.</p></article>
-          <article id="help-model"><h2>Model</h2>
-            <p>RAVE turns the input into latents: slow signals that describe the character of the sound. It then rebuilds audio from them, in the style of the sounds it was trained on.</p>
-            <p>× makes a latent vary more or less, + shifts it up or down.</p></article>
-          <article id="help-pad"><h2>X/Y pad</h2>
-            <p>Play two latents with one gesture. Choose one for each axis, then drag the circle to shift them, like their + dials.</p>
-            <p>The line is the path they just took. Double-click to go back to the centre.</p></article>
-          <article id="help-output"><h2>Output</h2>
-            <p>Feedback sends the model’s output back into its input, so the sound feeds on itself: raise it slowly.</p>
-            <p>Dry / wet goes from the original sound to the model’s. Output gain sets the final volume.</p></article>
-        </div>
-        <button class="btn" id="advBtn">Settings</button>
+      <div class="log"><div class="console" id="console"></div>
+        <button class="btn sm" id="advBtn">Settings</button>
         <div class="pop" id="adv">
           <h2>Engine settings</h2>
           <label><span class="cap">inference threads</span><select id="threads"><option value="2" selected>2 (pipelined)</option><option value="1">1 (serialised)</option></select></label>
@@ -73,6 +51,24 @@
           <label class="wide"><span class="cap">dry delay (ms, live)</span><input id="dryDelay" type="number" value="0" step="1"></label>
           <p class="wide">Threads, hand-off, wait and late block apply on the next run.</p>
         </div>
+      </div>
+      <!-- What each part does: shown when the pointer is over the part with the same data-help -->
+      <div class="help" id="help">
+        <article class="on"><h2>RAVE</h2>
+          <p>RAVE is a real-time neural model that transfers any input to the style of the domain it was trained on.</p>
+          <p>Load a sound, choose a model in the center section and press Run. Hover over a part of the page to see what it does.</p></article>
+        <article id="help-input"><h2>Input</h2>
+          <p>Press Load, or drag and drop a sample onto the waveform preview. You can also use your microphone. Drag across the waveform to loop a part of it.</p>
+          <p>The filters shape the signal passed to the model: experiment to trigger it in different ways. Drag the left handle (HP) to cut the lows, the right one (LP) to cut the highs. Double-click to reset.</p></article>
+        <article id="help-model"><h2>Model</h2>
+          <p>RAVE turns the input into latent signals (21.5 Hz) that describe its content. It then rebuilds audio from them, in the style of the sounds it was trained on.</p>
+          <p>Use scale (×) to accentuate, reduce or invert the signal coming from the input, and bias (+) to shift the whole channel.</p></article>
+        <article id="help-pad"><h2>X/Y pad</h2>
+          <p>Choose a latent for each axis, then drag the circle to shift them, like their + dials.</p>
+          <p>The line is the path they just took. Double-click to go back to the center.</p></article>
+        <article id="help-output"><h2>Output</h2>
+          <p>Feedback sends the model’s output back into its input, so the sound feeds on itself: raise it slowly.</p>
+          <p>Dry / wet goes from the original sound to the model’s.</p></article>
       </div>
       <div class="stats" hidden>
         <div><span class="cap">encoder ms</span><span class="big" id="rdEnc">-</span></div>
