@@ -23,10 +23,11 @@
 .drop li.at { background: var(--ink); color: var(--paper); }
 
 .help { min-width: 0; min-height: 0; padding: 12px 14px 14px; overflow-y: auto; background: var(--paper); font-size: 15px; }
-.help article { display: none; }
-.help article.on { display: block; }
+.help article, .help [data-part] { display: none; }
+.help article.on, .help [data-part].on { display: block; }
 .help h2 { margin-bottom: 4px; font-size: 18px; }
 .help p + p { margin-top: 5px; }
+.help h3 { margin: 9px 0 2px; font: 400 16px/1.3 var(--font-display); }
 #start { min-width: 76px; margin-left: auto; }
 #advBtn { position: absolute; top: 10px; right: 14px; }
 .pop { position: absolute; bottom: calc(100% - 2px); right: 14px; display: none; grid-template-columns: 1fr 1fr; gap: 14px; width: 360px; padding: 18px; border: var(--rule); background: var(--paper); }
@@ -123,9 +124,10 @@
 .rave-missing p { margin-top: 1em; }
 
 /* Narrow windows and phones: one panel under the other */
-@media (max-width: 1200px), (max-height: 690px) {
+@media (max-width: 1200px), (max-height: 760px) {
   .help { padding-top: 8px; padding-bottom: 6px; font-size: 13px; line-height: 1.3; }
   .help h2 { margin-bottom: 2px; font-size: 16px; }
+  .help h3 { margin-top: 4px; margin-bottom: 0; font-size: 14px; }
 }
 @media (max-width: 980px) {
   .rave { display: block; }

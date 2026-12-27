@@ -1,5 +1,5 @@
 <div class="cols">
-      <section class="panel" id="inPanel" data-help="input">
+      <section class="panel" id="inPanel" data-help="input/source">
         <div class="ph"><h2>Input</h2>
           <button class="btn sm on push" data-src="file">File</button><button class="btn sm" data-src="mic">Mic</button><button class="btn sm" id="fileChip" title="Drop an audio file anywhere, or click to choose one">Load…</button>
           <input id="file" type="file" accept="audio/*" hidden></div>
@@ -14,15 +14,15 @@
           </div>
         </div>
         <div class="sec wave"><canvas id="inScope"></canvas></div>
-        <div class="sec spectrum"><canvas id="filterPad"></canvas></div>
+        <div class="sec spectrum" data-help="input/filters"><canvas id="filterPad"></canvas></div>
       </section>
-      <section class="panel" data-help="model">
+      <section class="panel" data-help="model/loading">
         <div class="ph"><h2>Model</h2><select id="model" aria-label="Model">{{models}}</select><button class="btn" id="start">Run</button></div>
-        <div class="lanes">
+        <div class="lanes" data-help="model/latents">
           <div class="sec"><canvas id="latView"></canvas></div>
           <div class="ops" id="latOps"></div>
         </div>
-        <div class="xy" data-help="pad">
+        <div class="xy" data-help="model/pad">
           <div class="axis axis-y" id="yAxis" role="group" aria-label="Latent on the vertical axis"></div>
           <div class="sec"><canvas id="xyPad"></canvas></div>
           <div class="axis axis-x" id="xAxis" role="group" aria-label="Latent on the horizontal axis"></div>
@@ -52,21 +52,26 @@
           <p class="wide">Threads, hand-off, wait and late block apply on the next run.</p>
         </div>
       </div>
-      <!-- What each part does: shown when the pointer is over the part with the same data-help -->
+      <!-- What each part does. data-help="input/filters" on a part shows the text of the section "input", with "filters" below -->
       <div class="help" id="help">
         <article class="on"><h2>RAVE</h2>
           <p>RAVE is a real-time neural model that transfers any input to the style of the domain it was trained on.</p>
           <p>Load a sound, choose a model in the center section and press Run. Hover over a part of the page to see what it does.</p></article>
-        <article id="help-input"><h2>Input</h2>
-          <p>Press Load, or drag and drop a sample onto the waveform preview. You can also use your microphone. Drag across the waveform to loop a part of it.</p>
-          <p>The filters shape the signal passed to the model: experiment to trigger it in different ways. Drag the left handle (HP) to cut the lows, the right one (LP) to cut the highs. Double-click to reset.</p></article>
-        <article id="help-model"><h2>Model</h2>
+        <article data-section="input"><h2>Input</h2>
+          <p>The sound you send to the model, from a file or your microphone.</p>
+          <div data-part="source"><h3>Choosing a sound</h3>
+            <p>Press Load, or drag and drop a sample onto the waveform preview. You can also use your microphone. Drag across the waveform to loop a part of it.</p></div>
+          <div data-part="filters"><h3>Filters</h3>
+            <p>Filter the signal passed to the model: experiment to trigger it in different ways. Drag the left handle (HP) to cut the lows, the right one (LP) to cut the highs. Double-click to reset.</p></div></article>
+        <article data-section="model"><h2>Model</h2>
           <p>RAVE turns the input into latent signals (21.5 Hz) that describe its content. It then rebuilds audio from them, in the style of the sounds it was trained on.</p>
-          <p>Use scale (×) to accentuate, reduce or invert the signal coming from the input, and bias (+) to shift the whole channel.</p></article>
-        <article id="help-pad"><h2>X/Y pad</h2>
-          <p>Choose a latent for each axis, then drag the circle to shift them, like their + dials.</p>
-          <p>The line is the path they just took. Double-click to go back to the center.</p></article>
-        <article id="help-output"><h2>Output</h2>
+          <div data-part="loading"><h3>Loading a model</h3>
+            <p>Choose a model in the menu and press Run. Each one was trained on a different kind of sound.</p></div>
+          <div data-part="latents"><h3>Latents</h3>
+            <p>Use scale (×) to accentuate, reduce or invert the signal coming from the input, and bias (+) to shift the whole channel.</p></div>
+          <div data-part="pad"><h3>X/Y pad</h3>
+            <p>Choose a latent for each axis, then drag the circle to shift them, like their + dials. The line is the path they just took. Double-click to center it.</p></div></article>
+        <article data-section="output"><h2>Output</h2>
           <p>Feedback sends the model’s output back into its input, so the sound feeds on itself: raise it slowly.</p>
           <p>Dry / wet goes from the original sound to the model’s.</p></article>
       </div>
