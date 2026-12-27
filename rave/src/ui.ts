@@ -25,10 +25,10 @@ export class Knob {
     this.el.className = 'knob'
     let ticks = ''
     for (let i = 0; i <= 10; i++) { const a = A0 + (i / 10) * (A1 - A0), [x0, y0] = pt(a, 24.5), [x1, y1] = pt(a, i % 5 ? 26 : 27.5); ticks += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#050505" stroke-width=".8"/>` }
-    this.el.innerHTML = `<svg viewBox="0 0 56 56">${ticks}<path d="${arc(A0, A1)}" fill="none" stroke="#d4d4d4" stroke-width="1.5"/>
+    this.el.innerHTML = `<div class="val"></div><svg viewBox="0 0 56 56">${ticks}<path d="${arc(A0, A1)}" fill="none" stroke="#d4d4d4" stroke-width="1.5"/>
       <path class="f" fill="none" stroke="#050505" stroke-width="2.4"/><circle cx="28" cy="28" r="14" fill="#fff" stroke="#050505" stroke-width="1"/>
       <line class="n" x1="28" y1="28" stroke="#050505" stroke-width="1.5" stroke-linecap="round"/></svg>
-      <div class="val"></div><div class="lab">${o.label}</div>`
+      <div class="lab">${o.label}</div>`
     this.val = this.el.querySelector('.val')!
     this.fill = this.el.querySelector('.f')!
     this.needle = this.el.querySelector('.n')!

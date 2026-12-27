@@ -1,13 +1,14 @@
 /* The RAVE page. Colours, fonts and separation lines come from the site's own styles.css. */
 
-.rave { --line: 1px solid #dedede; display: grid; grid-template: minmax(600px, 1fr) auto / minmax(0, 1fr); overflow-y: auto; font-size: 16px; line-height: 1.35; }
+.rave { --line: 1px solid #dedede; display: grid; grid-template: minmax(400px, 1fr) clamp(110px, 27vh, 260px) / minmax(0, 1fr); overflow-y: auto; font-size: 16px; line-height: 1.35; }
 .rave h2 { font-size: 23px; }
-.cap, .rave .tag, .info { color: var(--muted); font: 400 12px/1.4 var(--font-mono); }
+.cap, .rave .tag { color: var(--muted); font: 400 12px/1.4 var(--font-mono); }
 
 .btn, .rave select, .rave input[type="number"] { appearance: none; padding: 7px 12px; border: var(--rule); border-radius: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.2 var(--font-body); }
 .btn, .rave select { cursor: pointer; }
 .btn:hover, .btn.on, .btn.running { background: var(--ink); color: var(--paper); }
 .btn.sm { padding: 4px 8px; font-size: 14px; }
+.btn:disabled { opacity: 0.3; pointer-events: none; }
 .btn.busy { opacity: 0.5; pointer-events: none; }
 .rave select { padding-right: 32px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23050505'/%3E%3C/svg%3E") right 10px center no-repeat var(--paper); }
 .rave :is(select, input):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -28,14 +29,15 @@
 .panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding-right: 1px; background: var(--rule-v); }
 .panel:last-child { padding-right: 0; background: var(--paper); }
 .ph { display: flex; flex: none; align-items: center; gap: 6px; height: 52px; padding: 0 14px; }
-.panel:first-child .ph { padding-left: var(--pad); }
-.ph h2 { margin-right: auto; }
-.info { margin-right: 6px; }
+.ph h2 { margin-right: 6px; }
+.push { margin-left: auto; }
+#play { padding: 7px; }
+#play svg { display: block; }
 .sec { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; border-top: var(--line); }
 .sec canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .sec .tag { position: absolute; right: 6px; bottom: 4px; max-width: 90%; padding: 0 3px; overflow: hidden; background: rgb(255 255 255 / 80%); text-overflow: ellipsis; pointer-events: none; }
-.wave { flex: 0 0 150px; }
-.spectrum .tag { top: 4px; bottom: auto; }
+.wave { flex-grow: 2; }
+.spectrum { flex-grow: 3; }
 .row { display: flex; flex: 0 0 100px; border-top: var(--line); }
 .row .sec { border-top: 0; }
 .cell { display: flex; flex: 0 0 100px; align-items: center; justify-content: center; border-left: var(--line); }
@@ -57,9 +59,9 @@
 .latcol:first-child { border-left: 0; }
 .latcol .hd { font: 400 17px/1.2 var(--font-display); }
 
-.bottom { display: grid; grid-template-columns: minmax(0, 1fr) 33.333%; height: 168px; }
+.bottom { display: grid; grid-template-columns: minmax(0, 1fr) 33.333%; min-height: 0; }
 .log { min-height: 0; padding-right: 1px; background: var(--rule-v); }
-.console { height: 100%; padding: 8px 14px 8px var(--pad); overflow-y: auto; color: var(--muted); font: 400 12px/18px var(--font-mono); }
+.console { height: 100%; padding: 8px 14px; overflow-y: auto; color: var(--muted); font: 400 12px/18px var(--font-mono); }
 .console div { white-space: pre-wrap; overflow-wrap: anywhere; }
 .console .t { margin-right: 10px; color: #8a8a8a; }
 .console .stat, .console .ok { color: var(--ink); }
@@ -76,7 +78,7 @@
 .rave-missing p { margin-top: 1em; }
 
 /* Narrow windows and phones: one panel under the other */
-@media (max-width: 1100px) {
+@media (max-width: 980px) {
   .rave { display: block; }
   .cols { grid-template-columns: minmax(0, 1fr); }
   .panel, .panel:last-child { height: 560px; padding: 0 0 1px; background: var(--rule-h); }

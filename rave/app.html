@@ -1,15 +1,15 @@
 <div class="cols">
       <section class="panel" id="inPanel">
-        <div class="ph"><h2>Input</h2><span class="info" id="playState"></span>
-          <button class="btn sm on" data-src="file">File</button><button class="btn sm" data-src="mic">Mic</button><button class="btn sm" id="fileChip" title="Drop an audio file anywhere, or click to choose one">Load…</button>
+        <div class="ph"><h2>Input</h2><button class="btn sm" id="play" aria-label="Play" disabled><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path fill="currentColor"/></svg></button>
+          <button class="btn sm on push" data-src="file">File</button><button class="btn sm" data-src="mic">Mic</button><button class="btn sm" id="fileChip" title="Drop an audio file anywhere, or click to choose one">Load…</button>
           <input id="file" type="file" accept="audio/*" hidden></div>
         <div class="row" id="inRow">
           <div class="sec" id="fileWrap"><canvas id="timeline"></canvas><span class="tag" id="fileName">drag to loop a part</span></div>
           <div class="sec" id="micWrap"><canvas id="micScope"></canvas><span class="tag">live input</span></div>
           <div class="cell" id="inGainCell"></div>
         </div>
-        <div class="sec wave"><canvas id="inScope"></canvas><span class="tag">waveform</span></div>
-        <div class="sec spectrum"><canvas id="filterPad"></canvas><span class="tag">spectrum</span></div>
+        <div class="sec wave"><canvas id="inScope"></canvas></div>
+        <div class="sec spectrum"><canvas id="filterPad"></canvas></div>
       </section>
       <section class="panel">
         <div class="ph"><select id="model" aria-label="Model">{{models}}</select><button class="btn" id="start">Run</button></div>
@@ -17,14 +17,14 @@
         <div class="latents" id="latKnobs"></div>
       </section>
       <section class="panel">
-        <div class="ph"><h2>Output</h2><span class="info" id="outInfo"></span></div>
+        <div class="ph"><h2>Output</h2></div>
         <div class="row">
           <div class="sec level"><span class="cap">output level</span><span class="big" id="rdLevel">-</span></div>
           <div class="cell" id="mixCell"></div>
           <div class="cell" id="outGainCell"></div>
         </div>
-        <div class="sec wave"><canvas id="outScope"></canvas><span class="tag">waveform</span></div>
-        <div class="sec spectrum"><canvas id="outPad"></canvas><span class="tag">spectrum</span></div>
+        <div class="sec wave"><canvas id="outScope"></canvas></div>
+        <div class="sec spectrum"><canvas id="outPad"></canvas></div>
       </section>
     </div>
     <div class="bottom">

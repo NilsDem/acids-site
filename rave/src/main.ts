@@ -69,13 +69,7 @@ window.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement
   if (e.code !== 'Space' || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable) return
   e.preventDefault()
-  if (!s || busy) return
-  if (source === 'mic') { paused = !paused; s.input.gain.value = paused ? 0 : st.inGain }
-  else if (pcm) {
-    if (!paused) { pausedPos = s.playPos(); s.stopSource(); paused = true }
-    else { paused = false; void playSource(pausedPos) }
-  }
-  showState()
+  playPause()
 })
 document.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('#adv,#advBtn')) $('adv').classList.remove('open') })
 
@@ -86,9 +80,22 @@ const timeline = new Timeline($('timeline') as HTMLCanvasElement)
 let pcm: Float32Array | null = null, pcmSr = 44100
 let region: [number, number] | null = null
 let paused = false, pausedPos = 0
+const play = $<HTMLButtonElement>('play')
 const showState = () => {
-  $('playState').textContent = !s ? '' : source === 'mic' ? (paused ? 'muted' : 'live') : !pcm ? '' : paused ? 'paused' : 'playing'
+  const on = Boolean(s) && !paused
+  play.disabled = !s || (source === 'file' && !pcm)
+  play.ariaLabel = play.title = on && !play.disabled ? 'Pause (space)' : 'Play (space)'
+  play.querySelector('path')!.setAttribute('d', on && !play.disabled ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2 1l9 5-9 5z')
 }
+function playPause() {
+  if (!s || busy || play.disabled) return
+  if (source === 'mic') { paused = !paused; s.input.gain.value = paused ? 0 : st.inGain }
+  else if (!paused) { pausedPos = s.playPos(); s.stopSource(); paused = true }
+  else { paused = false; void playSource(pausedPos) }
+  showState()
+}
+play.onclick = playPause
+showState()
 const playSource = async (from?: number) => {
   if (!s) return
   if (from === undefined) paused = false
@@ -167,7 +174,6 @@ const start = async () => {
     applyState(s)
     lastRaw = lastUsed = 0
     $<HTMLInputElement>('dryDelay').value = String(Math.round(s.dryDelay.delayTime.value * 1000))
-    $('outInfo').textContent = `${name}`
     ;(window as any).__rave = { session: s, stats: () => s!.stats(), state: st }
     await playSource()
     btn.classList.add('running'); label('Stop')
