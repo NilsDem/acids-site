@@ -65,9 +65,11 @@ const make = (role: 'enc' | 'dec') => (env: { abi: any; module: AbiModule }) => 
       const calls = bus.i32[I.decCalls]
       const slot = calls % RING
       const out = bus.used.subarray(slot * DIMS, (slot + 1) * DIMS)
+      const picked = bus.picked.subarray(slot * DIMS, (slot + 1) * DIMS)
       if (fresh) {
         const src = ((seq - 1) % RING) * DIMS
         const raw = bus.raw.subarray(src, src + DIMS)
+        picked.set(raw)
         const ctl = bus.edit.subarray(E.ctl)
         const edit = ctl[CTL.edit] !== 0
         for (let k = 0; k < DIMS; k++) {
@@ -83,6 +85,7 @@ const make = (role: 'enc' | 'dec') => (env: { abi: any; module: AbiModule }) => 
         const prevSlot = (calls + RING - 1) % RING
         const prev = bus.used.subarray(prevSlot * DIMS, (prevSlot + 1) * DIMS)
         out.set(prev)
+        picked.set(bus.picked.subarray(prevSlot * DIMS, (prevSlot + 1) * DIMS))
         if (running) bus.i32[I.held]++
       }
       // free dims: value comes only from the UI (bias), also while holding a frame

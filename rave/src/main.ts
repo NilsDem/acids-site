@@ -185,7 +185,7 @@ const start = async () => {
     })
     log('ok', `model loaded: ${name}, sr ${meta?.sr ?? s.ctx.sampleRate} Hz, latent size ${meta?.latent_size ?? DIMS}, ${s.context.numInferenceThreads()} inference thread(s)`)
     applyState(s)
-    lastRaw = lastUsed = 0
+    lastUsed = 0
     $<HTMLInputElement>('dryDelay').value = String(Math.round(s.dryDelay.delayTime.value * 1000))
     ;(window as any).__rave = { session: s, stats: () => s!.stats(), state: st }
     await playSource()
@@ -251,7 +251,7 @@ const showAxes = () => axes.forEach((buttons, i) => buttons.forEach((b, d) => {
   b.setAttribute('aria-pressed', String(xy.dims[i] === d))
 }))
 showAxes()
-let lastRaw = 0, lastUsed = 0
+let lastUsed = 0
 // Latents arrive about 21 times a second: each line moves steadily to its new value until the next one.
 type Track = { cur: Float32Array; out: Float32Array; t: number; period: number; left: number }
 const mkTrack = (): Track => ({ cur: new Float32Array(ND), out: new Float32Array(ND), t: 0, period: 46, left: 0 })
@@ -279,9 +279,10 @@ const loop = (now: number) => {
   timeline.gain = st.inGain
   if (source === 'file') timeline.draw(s && pcm ? (paused ? pausedPos : s.playPos()) / timeline.dur : null)
   if (s) {
-    const seq = s.bus.i32[I.encSeq], used = s.bus.i32[I.decCalls]
-    advance(tr.raw, seq, lastRaw, s.bus.raw, now, dt); advance(tr.ed, used, lastUsed, s.bus.used, now, dt)
-    lastRaw = seq; lastUsed = used
+    // Both from the frames the decoder took, so that the grey line is exactly under the black one without edits.
+    const used = s.bus.i32[I.decCalls]
+    advance(tr.raw, used, lastUsed, s.bus.picked, now, dt); advance(tr.ed, used, lastUsed, s.bus.used, now, dt)
+    lastUsed = used
   }
   lat.frame(tr.raw.out, tr.ed.out, active)
   xy.setBias(st.bias[xy.dims[0]], st.bias[xy.dims[1]])

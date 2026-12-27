@@ -14,7 +14,8 @@ export const OFF_EDIT = 768 // Float32: offset[128], scale[128], then control wo
 export const OFF_TENSORS = 2048 // two 216-byte tensor records (enc, dec)
 export const OFF_RING_RAW = 4096 // RING x DIMS floats: encoder output
 export const OFF_RING_USED = OFF_RING_RAW + RING * DIMS * 4 // decoder input after edits
-export const BYTES = OFF_RING_USED + RING * DIMS * 4
+export const OFF_RING_PICKED = OFF_RING_USED + RING * DIMS * 4 // the same frames before edits, for display
+export const BYTES = OFF_RING_PICKED + RING * DIMS * 4
 
 // Int32 header words.
 export const I = {
@@ -56,5 +57,6 @@ export const views = (buffer: ArrayBufferLike, base: number) => ({
   edit: new Float32Array(buffer, base + OFF_EDIT, 2 * DIMS + 16),
   raw: new Float32Array(buffer, base + OFF_RING_RAW, RING * DIMS),
   used: new Float32Array(buffer, base + OFF_RING_USED, RING * DIMS),
+  picked: new Float32Array(buffer, base + OFF_RING_PICKED, RING * DIMS),
 })
 export type Bus = ReturnType<typeof views>
