@@ -75,6 +75,12 @@ const num = (id: string) => +$<HTMLInputElement>(id).value
 $('dryDelay').onchange = () => s?.setDryDelayMs(num('dryDelay'))
 const syncMode = () => s?.setMode($<HTMLSelectElement>('mode').value as 'latest' | 'wait', num('waitMs'))
 $('mode').onchange = syncMode; $('waitMs').onchange = syncMode
+// The help follows the pointer (or the keyboard), and stays on the last part elsewhere.
+const showHelp = (e: Event) => {
+  const part = (e.target as HTMLElement).closest<HTMLElement>('[data-help]')?.dataset.help
+  if (part) for (const text of $('help').children) text.classList.toggle('on', text.id === `help-${part}`)
+}
+for (const type of ['pointerover', 'focusin']) document.querySelector('.cols')!.addEventListener(type, showHelp)
 $('advBtn').onclick = (e) => { e.stopPropagation(); $('adv').classList.toggle('open') }
 window.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement
