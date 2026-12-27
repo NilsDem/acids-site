@@ -9,7 +9,7 @@
           <div class="transport">
             <button class="btn sm" id="play" disabled><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path fill="currentColor"/></svg></button>
             <span class="cap" id="fileName">drag to loop a part</span>
-            <input type="range" id="inGain" aria-label="Input gain" title="Input gain (double-click: 0 dB)" min="0" max="2" step="0.01" value="1">
+            <span class="fader"><svg id="inGainScale" aria-hidden="true"></svg><input type="range" id="inGain" aria-label="Input gain" title="Input gain (double-click: 0 dB)" min="0" max="1" step="0.01" value="0.7"></span>
             <output class="cap" id="inGainValue"></output>
           </div>
         </div>

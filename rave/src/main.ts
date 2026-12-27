@@ -30,13 +30,23 @@ window.addEventListener('unhandledrejection', (e) => log('error', `unhandled: ${
 const st = { inGain: 1, outGain: 1, mix: 1, scale: [1, 1, 1, 1], bias: [0, 0, 0, 0] }
 const db = (v: number) => (v <= 0.0005 ? '-inf dB' : `${(20 * Math.log10(v)).toFixed(1)} dB`)
 const inGain = $<HTMLInputElement>('inGain')
-inGain.oninput = () => {
-  st.inGain = +inGain.value
+// 0 dB sits at 70% of the way, +6 dB at the end. Marks like the dials: one every tenth, longer at both ends and at 0 dB.
+const UNITY = 0.7, CURVE = Math.log(2) / Math.log(1 / UNITY)
+let marks = ''
+for (let i = 0; i <= 10; i++) marks += `<line x1="${i * 10}%" x2="${i * 10}%" y1="17" y2="${i % 10 && i !== UNITY * 10 ? 19 : 22}" stroke="#050505" stroke-width=".8"/>`
+$('inGainScale').innerHTML = `${marks}<line x2="100%" y1="10" y2="10" stroke="#d4d4d4" stroke-width="1.5"/><line id="inGainFill" y1="10" y2="10" stroke="#050505" stroke-width="2.4"/>`
+const showGain = () => {
   $('inGainValue').textContent = db(st.inGain)
+  inGain.setAttribute('aria-valuetext', db(st.inGain))
+  $('inGainFill').setAttribute('x2', `${+inGain.value * 100}%`)
+}
+inGain.oninput = () => {
+  st.inGain = (+inGain.value / UNITY) ** CURVE
+  showGain()
   if (s && !(source === 'mic' && paused)) s.input.gain.value = st.inGain
 }
-inGain.ondblclick = () => { inGain.value = '1'; inGain.oninput!(new Event('input')) }
-$('inGainValue').textContent = db(1)
+inGain.ondblclick = () => { inGain.value = String(UNITY); inGain.oninput!(new Event('input')) }
+showGain()
 new Knob($('outGainCell'), { label: 'Output gain', min: 0, max: 2, value: 1, def: 1, fmt: db, onChange: (v) => { st.outGain = v; if (s) s.out.gain.value = v } })
 new Knob($('mixCell'), { label: 'Dry / wet', min: 0, max: 1, value: 1, def: 1, fmt: (v) => `${Math.round(v * 100)}% wet`, onChange: (v) => { st.mix = v; s?.setMix(v) } })
 // One row per latent, next to its curve: x scale, + bias. At scale 0 only the bias is left.
@@ -220,13 +230,15 @@ const micScope = new Scope($('micScope') as HTMLCanvasElement, inAn, clock, fals
 const outPad = new FilterPad($('outPad') as HTMLCanvasElement, outAn, false)
 const lat = new LatentView($('latView') as HTMLCanvasElement, ND, clock)
 const xy = new XYPad($('xyPad') as HTMLCanvasElement, lat, clock)
-xy.onMove = (x, y) => { biasKnobs[xy.dims[0]].set(x, true); biasKnobs[xy.dims[1]].set(y, true) }
+xy.onMove = (x, y) => {
+  if (xy.dims[0] === xy.dims[1]) x = y = (x + y) / 2 // same latent on both axes: the handle stays on the diagonal
+  biasKnobs[xy.dims[0]].set(x, true); biasKnobs[xy.dims[1]].set(y, true)
+}
 // All the latents along each axis: click one to put it there.
 const axes = ['xAxis', 'yAxis'].map((id, i) => Array.from({ length: ND }, (_, d) => {
   const b = document.createElement('button')
   b.textContent = `z${d}`
   b.onclick = () => {
-    if (xy.dims[1 - i] === d) xy.dims[1 - i] = xy.dims[i] // already on the other axis: swap them
     xy.dims[i] = d
     showAxes(); xy.redraw()
   }

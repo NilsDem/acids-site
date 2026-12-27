@@ -55,10 +55,12 @@
 #play { padding: 7px; }
 #play svg { display: block; }
 
-/* Gain: a line with 0 dB marked in the middle */
-#inGain { appearance: none; flex: 0 1 28%; min-width: 60px; max-width: 140px; height: 20px; margin: 0; background: linear-gradient(var(--ink), var(--ink)) center / 100% 1px no-repeat, linear-gradient(var(--ink), var(--ink)) center / 1px 9px no-repeat; cursor: ew-resize; }
-#inGain::-webkit-slider-thumb { appearance: none; width: 8px; height: 18px; border: 0; border-radius: 0; background: var(--ink); }
-#inGain::-moz-range-thumb { width: 8px; height: 18px; border: 0; border-radius: 0; background: var(--ink); }
+/* Gain: a dial laid flat. The handle's centre goes from one end of the scale to the other */
+.fader { position: relative; flex: 0 1 32%; min-width: 60px; max-width: 160px; height: 24px; }
+.fader svg { position: absolute; left: 6px; width: calc(100% - 12px); height: 24px; overflow: visible; }
+#inGain { appearance: none; position: absolute; inset: 0; width: 100%; height: 20px; margin: 0; background: none; cursor: ew-resize; }
+#inGain::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 12px; height: 12px; border: 1px solid var(--ink); border-radius: 50%; background: var(--paper); }
+#inGain::-moz-range-thumb { box-sizing: border-box; width: 12px; height: 12px; border: 1px solid var(--ink); border-radius: 50%; background: var(--paper); }
 #inGain:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 #micWrap, .live #fileWrap { display: none; }
 .live #micWrap { display: block; }
