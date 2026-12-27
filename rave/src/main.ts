@@ -1,7 +1,7 @@
-import { DIMS, E, F, I, RING } from './bus'
+import { CTL, DIMS, E, F, I, RING } from './bus'
 import { Session } from './session'
-import { Knob } from './ui'
-import { Clock, FilterPad, LatentView, Scope, Timeline, setFilters } from './viz'
+import { Dropdown, Knob } from './ui'
+import { Clock, FilterPad, LatentView, Scope, Timeline, XYPad, setFilters } from './viz'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 let s: Session | null = null
@@ -27,17 +27,38 @@ window.addEventListener('error', (e) => log('error', `${e.message}`))
 window.addEventListener('unhandledrejection', (e) => log('error', `unhandled: ${(e.reason as Error)?.message ?? e.reason}`))
 
 // ---- controls -----------------------------------------------------------------------------------
-const st = { inGain: 1, outGain: 1, mix: 1, scale: [1, 1, 1, 1], bias: [0, 0, 0, 0] }
+const st = { inGain: 1, outGain: 1, mix: 1, scale: [1, 1, 1, 1], bias: [0, 0, 0, 0], free: [false, false, false, false] }
 const db = (v: number) => (v <= 0.0005 ? '-inf dB' : `${(20 * Math.log10(v)).toFixed(1)} dB`)
-new Knob($('inGainCell'), { label: 'Input gain', min: 0, max: 2, value: 1, def: 1, fmt: db, onChange: (v) => { st.inGain = v; if (s) s.input.gain.value = v } })
+const inGain = $<HTMLInputElement>('inGain')
+inGain.oninput = () => {
+  st.inGain = +inGain.value
+  $('inGainValue').textContent = db(st.inGain)
+  if (s && !(source === 'mic' && paused)) s.input.gain.value = st.inGain
+}
+inGain.ondblclick = () => { inGain.value = '1'; inGain.oninput!(new Event('input')) }
+$('inGainValue').textContent = db(1)
 new Knob($('outGainCell'), { label: 'Output gain', min: 0, max: 2, value: 1, def: 1, fmt: db, onChange: (v) => { st.outGain = v; if (s) s.out.gain.value = v } })
 new Knob($('mixCell'), { label: 'Dry / wet', min: 0, max: 1, value: 1, def: 1, fmt: (v) => `${Math.round(v * 100)}% wet`, onChange: (v) => { st.mix = v; s?.setMix(v) } })
+// One row per latent, next to its curve: x scale, + bias. Without scale, only the bias is left ("free").
+const op = (path: string) => `<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="${path}" stroke="currentColor" stroke-width="1.5"/></svg>`
+const TIMES = op('M2 2l8 8M10 2l-8 8'), PLUS = op('M6 .35v11.3M.35 6h11.3')
+const biasKnobs: Knob[] = []
 for (let d = 0; d < ND; d++) {
-  const col = document.createElement('div'); col.className = 'latcol'
-  col.innerHTML = `<div class="hd">z${d}</div>`
-  $('latKnobs').appendChild(col)
-  new Knob(col, { label: 'Scale', min: 0, max: 3, value: 1, def: 1, onChange: (v) => { st.scale[d] = v; if (s) s.bus.edit[E.scale + d] = v } })
-  new Knob(col, { label: 'Bias', min: -4, max: 4, value: 0, def: 0, bipolar: true, onChange: (v) => { st.bias[d] = v; if (s) s.bus.edit[E.offset + d] = v } })
+  const row = document.createElement('div'); row.className = 'op-row'
+  $('latOps').appendChild(row)
+  const toggle = document.createElement('button')
+  toggle.className = 'op on'; toggle.innerHTML = TIMES; row.append(toggle)
+  const scale = new Knob(row, { label: `z${d} scale`, bare: true, min: 0, max: 3, value: 1, def: 1, onChange: (v) => { st.scale[d] = v; if (s) s.bus.edit[E.scale + d] = v } })
+  const show = () => {
+    toggle.classList.toggle('on', !st.free[d]); scale.el.classList.toggle('dim', st.free[d])
+    toggle.setAttribute('aria-pressed', String(!st.free[d]))
+    toggle.ariaLabel = `z${d} scale`
+    toggle.title = st.free[d] ? `Scale is off: z${d} only follows its bias` : `Turn the scale of z${d} off, to drive it by its bias only`
+  }
+  toggle.onclick = () => { st.free[d] = !st.free[d]; if (s) s.bus.edit[E.ctl + CTL.free0 + d] = st.free[d] ? 1 : 0; show() }
+  show()
+  const plus = document.createElement('span'); plus.className = 'op'; plus.innerHTML = PLUS; row.append(plus)
+  biasKnobs.push(new Knob(row, { label: `z${d} bias`, bare: true, min: -4, max: 4, value: 0, def: 0, bipolar: true, onChange: (v) => { st.bias[d] = v; if (s) s.bus.edit[E.offset + d] = v } }))
 }
 const pad = new FilterPad($('filterPad') as HTMLCanvasElement, () => s?.inAn ?? null)
 const applyFilters = () => {
@@ -47,7 +68,7 @@ const applyFilters = () => {
 pad.onChange = applyFilters
 const applyState = (x: Session) => {
   x.input.gain.value = st.inGain; x.out.gain.value = st.outGain; x.setMix(st.mix)
-  for (let d = 0; d < ND; d++) { x.bus.edit[E.scale + d] = st.scale[d]; x.bus.edit[E.offset + d] = st.bias[d] }
+  for (let d = 0; d < ND; d++) { x.bus.edit[E.scale + d] = st.scale[d]; x.bus.edit[E.offset + d] = st.bias[d]; x.bus.edit[E.ctl + CTL.free0 + d] = st.free[d] ? 1 : 0 }
   applyFilters()
 }
 const num = (id: string) => +$<HTMLInputElement>(id).value
@@ -57,7 +78,7 @@ $('mode').onchange = syncMode; $('waitMs').onchange = syncMode
 $('advBtn').onclick = (e) => { e.stopPropagation(); $('adv').classList.toggle('open') }
 window.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement
-  if (e.code !== 'Space' || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable) return
+  if (e.code !== 'Space' || (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && t !== inGain) || t.isContentEditable) return
   e.preventDefault()
   playPause()
 })
@@ -121,6 +142,7 @@ const setSource = (v: 'file' | 'mic') => {
   source = v; paused = false; if (s) s.input.gain.value = st.inGain
   document.querySelectorAll<HTMLButtonElement>('[data-src]').forEach((b) => b.classList.toggle('on', b.dataset.src === v))
   $('inRow').classList.toggle('live', v === 'mic')
+  $('fileName').textContent = v === 'mic' ? 'live input' : fileName || 'drag to loop a part'
 }
 document.querySelectorAll<HTMLButtonElement>('[data-src]').forEach((b) => (b.onclick = () => { setSource(b.dataset.src as 'file' | 'mic'); void playSource() }))
 chip.onclick = () => $('file').click()
@@ -135,6 +157,7 @@ window.addEventListener('drop', (e) => {
 // ---- models -------------------------------------------------------------------------------------
 // The page lists the models and says where their files are (see raveModels in scripts/build.mjs).
 const sel = $<HTMLSelectElement>('model')
+new Dropdown(sel)
 const MODELS = document.querySelector<HTMLElement>('.rave')!.dataset.models!
 
 // ---- start / stop -------------------------------------------------------------------------------
@@ -207,6 +230,18 @@ const outScope = new Scope($('outScope') as HTMLCanvasElement, outAn, clock)
 const micScope = new Scope($('micScope') as HTMLCanvasElement, inAn, clock, false)
 const outPad = new FilterPad($('outPad') as HTMLCanvasElement, outAn, false)
 const lat = new LatentView($('latView') as HTMLCanvasElement, ND, clock)
+const xy = new XYPad($('xyPad') as HTMLCanvasElement, lat, clock)
+xy.onMove = (x, y) => { biasKnobs[xy.dims[0]].set(x, true); biasKnobs[xy.dims[1]].set(y, true) }
+const axes = ['xDim', 'yDim'].map((id, i) => {
+  const select = $<HTMLSelectElement>(id)
+  return { select, menu: new Dropdown(select, i === 0) }
+})
+axes.forEach(({ select }, i) => select.addEventListener('change', () => {
+  const other = axes[1 - i]
+  if (other.select.selectedIndex === select.selectedIndex) { other.select.selectedIndex = xy.dims[i]; other.menu.sync() } // swap them
+  xy.dims = [axes[0].select.selectedIndex, axes[1].select.selectedIndex]
+  xy.redraw()
+}))
 let lastRaw = 0, lastUsed = 0
 // Latents arrive about 21 times a second: each line moves steadily to its new value until the next one.
 type Track = { cur: Float32Array; out: Float32Array; t: number; period: number; left: number }
@@ -239,6 +274,8 @@ const loop = (now: number) => {
     lastRaw = seq; lastUsed = used
   }
   lat.frame(tr.raw.out, tr.ed.out, active)
+  xy.setBias(st.bias[xy.dims[0]], st.bias[xy.dims[1]])
+  xy.frame(tr.ed.out, active)
   pad.draw(sr, dt, active); outPad.draw(sr, dt, active)
   requestAnimationFrame(loop)
 }

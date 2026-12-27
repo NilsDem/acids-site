@@ -368,7 +368,7 @@ const LINES = ["black", "single", "double", "drawn"];
 function pageShell({ title, description, body, sections, site, current = "", head = "" }) {
   const menu = site.menu === "top" ? "top" : "side";
   const scroll = site.background_scroll === false ? "off" : "on";
-  const line = LINES.includes(site.line) && !head ? site.line : "single"; // RAVE always has single lines
+  const line = LINES.includes(site.line) ? site.line : "single";
   const fade = Number(site.fade_ms ?? 150);
   const credit = site.artist_font === "mono" ? "mono" : "text";
   const lighten = Number(site.lighten_percent ?? 60);
@@ -380,7 +380,7 @@ function pageShell({ title, description, body, sections, site, current = "", hea
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description || "ACIDS")}" />
   <link rel="stylesheet" href="/styles.css?v=${version}">
-  ${preview ? `<script>for (const key of ["menu", "scroll", ${head ? "" : '"line", '}"fade", "lighten", "credit", "edit"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
+  ${preview ? `<script>for (const key of ["menu", "scroll", "line", "fade", "lighten", "credit", "edit"]) document.documentElement.dataset[key] = localStorage.getItem(key) || document.documentElement.dataset[key];</script>` : ""}
   ${head || `<script src="/site.js?v=${version}" defer></script>`}
   ${preview && !head ? `<link rel="stylesheet" href="/editor.css?v=${version}">
   <script src="/editor.js?v=${version}" defer></script>` : ""}

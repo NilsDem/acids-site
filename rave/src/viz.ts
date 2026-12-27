@@ -164,6 +164,8 @@ export class LatentView {
       }
     })
   }
+  /** Value sent to the decoder at a column. */
+  at(d: number, column: number) { return this.ed[d][column % HISTORY] }
   frame(raw: ArrayLike<number>, edited: ArrayLike<number>, active: boolean) {
     const k = this.clock, n = Math.min(k.fresh, HISTORY)
     for (let d = 0; d < this.nd; d++) {
@@ -184,6 +186,53 @@ export class LatentView {
       g.fillStyle = '#fffc'; g.fillRect(3, top + 3, g.measureText(name).width + 6, 13)
       g.fillStyle = INK; g.fillText(name, 6, top + 13)
     }
+  }
+}
+
+/** X/Y pad: two latents of choice. The trail is where they have just been; the handle sets their bias. */
+export class XYPad {
+  dims: [number, number] = [0, 1]
+  onMove: (x: number, y: number) => void = () => {}
+  private to: Surface
+  private bias: [number, number] = [0, 0]
+  constructor(c: HTMLCanvasElement, private lat: LatentView, private clock: Clock, private range = 4) {
+    this.to = new Surface(c)
+    let drag = false
+    const move = (e: PointerEvent) => {
+      const b = c.getBoundingClientRect(), { w, h } = this.to, k = this.scale(w, h)
+      const value = (px: number, s: number) => { const v = Math.max(-range, Math.min(range, px / s)); return Math.abs(v) * s < 5 ? 0 : v } // easy to put back at 0
+      this.onMove(value(e.clientX - b.left - w / 2, k[0]), value(h / 2 - (e.clientY - b.top), k[1]))
+    }
+    c.addEventListener('pointerdown', (e) => { drag = true; c.setPointerCapture(e.pointerId); move(e) })
+    c.addEventListener('pointermove', (e) => { if (drag) move(e) })
+    for (const end of ['pointerup', 'pointercancel']) c.addEventListener(end, () => { drag = false })
+    c.addEventListener('dblclick', () => this.onMove(0, 0))
+  }
+  private scale(w: number, h: number) { return [(w / 2 - 14) / this.range, (h / 2 - 14) / this.range] }
+  redraw() { this.to.dirty = true }
+  setBias(x: number, y: number) { if (x !== this.bias[0] || y !== this.bias[1]) { this.bias = [x, y]; this.redraw() } }
+  frame(now: ArrayLike<number>, active: boolean) {
+    const { to } = this
+    if (!to.begin(active)) return
+    const { g, w, h } = to, [kx, ky] = this.scale(w, h), [dx, dy] = this.dims, R = this.range
+    const X = (v: number) => w / 2 + Math.max(-R, Math.min(R, v)) * kx, Y = (v: number) => h / 2 - Math.max(-R, Math.min(R, v)) * ky
+    for (let i = -R; i <= R; i++) {
+      g.fillStyle = i ? '#f3f3f3' : LINE
+      g.fillRect(Math.round(X(i)), 0, 1, h); g.fillRect(0, Math.round(Y(i)), w, 1)
+    }
+    // The last two seconds, fading out.
+    const N = Math.min(2 * RATE, this.clock.written)
+    g.lineCap = 'round'; g.lineWidth = 1.4
+    let x0 = 0, y0 = 0
+    for (let j = 0; j <= N; j++) {
+      const c = this.clock.written - N + j
+      const x = X(j < N ? this.lat.at(dx, c) : now[dx]), y = Y(j < N ? this.lat.at(dy, c) : now[dy])
+      if (j) { g.strokeStyle = `rgb(5 5 5 / ${Math.round(100 * (j / N) ** 1.6)}%)`; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x, y); g.stroke() }
+      x0 = x; y0 = y
+    }
+    if (N) { g.fillStyle = INK; g.beginPath(); g.arc(x0, y0, 3.5, 0, 7); g.fill() }
+    g.beginPath(); g.arc(X(this.bias[0]), Y(this.bias[1]), 9, 0, 7); g.fillStyle = 'rgb(255 255 255 / 60%)'; g.fill()
+    g.lineWidth = 1.5; g.strokeStyle = INK; g.stroke()
   }
 }
 

@@ -1,6 +1,6 @@
 // Plain ink rotary knob (SVG): thin outline, needle, value arc.
 export type KnobOpts = {
-  label: string; min: number; max: number; value: number; def?: number
+  label: string; bare?: boolean; min: number; max: number; value: number; def?: number
   bipolar?: boolean; fmt?: (v: number) => string; onChange: (v: number) => void
 }
 const R = 21, C = 28, A0 = -135, A1 = 135
@@ -28,7 +28,8 @@ export class Knob {
     this.el.innerHTML = `<div class="val"></div><svg viewBox="0 0 56 56">${ticks}<path d="${arc(A0, A1)}" fill="none" stroke="#d4d4d4" stroke-width="1.5"/>
       <path class="f" fill="none" stroke="#050505" stroke-width="2.4"/><circle cx="28" cy="28" r="14" fill="#fff" stroke="#050505" stroke-width="1"/>
       <line class="n" x1="28" y1="28" stroke="#050505" stroke-width="1.5" stroke-linecap="round"/></svg>
-      <div class="lab">${o.label}</div>`
+      ${o.bare ? '' : `<div class="lab">${o.label}</div>`}`
+    this.el.title = o.label
     this.val = this.el.querySelector('.val')!
     this.fill = this.el.querySelector('.f')!
     this.needle = this.el.querySelector('.n')!
@@ -54,5 +55,82 @@ export class Knob {
     this.needle.setAttribute('x2', String(x)); this.needle.setAttribute('y2', String(y))
     this.val.textContent = (o.fmt ?? ((n) => n.toFixed(2)))(this.value)
     if (emit) o.onChange(this.value)
+  }
+}
+
+/** A menu in the page's own style, in place of a <select>, which keeps the value and sends "change". */
+export class Dropdown {
+  private button = document.createElement('button')
+  private menu = document.createElement('ul')
+  private at = 0 // highlighted option
+  constructor(private select: HTMLSelectElement, up = false) {
+    const box = document.createElement('div')
+    box.className = up ? 'drop up' : 'drop'
+    this.button.type = 'button'
+    this.button.setAttribute('role', 'combobox')
+    this.button.setAttribute('aria-haspopup', 'listbox')
+    this.button.setAttribute('aria-label', select.getAttribute('aria-label') ?? '')
+    this.menu.id = `${select.id}-menu`
+    this.menu.setAttribute('role', 'listbox')
+    this.button.setAttribute('aria-controls', this.menu.id)
+    select.hidden = true
+    select.after(box)
+    box.append(this.button, this.menu)
+    this.close()
+    this.sync()
+    select.addEventListener('change', () => this.sync())
+    this.button.addEventListener('click', (e) => { e.preventDefault(); this.menu.hidden ? this.open() : this.close() })
+    this.button.addEventListener('blur', () => this.close())
+    this.button.addEventListener('keydown', (e) => this.key(e))
+    this.menu.addEventListener('pointerdown', (e) => e.preventDefault()) // keeps the focus on the button
+    this.menu.addEventListener('click', (e) => {
+      e.preventDefault()
+      const i = [...this.menu.children].indexOf((e.target as HTMLElement).closest('li')!)
+      if (i >= 0) this.pick(i)
+    })
+    this.menu.addEventListener('pointermove', (e) => {
+      const i = [...this.menu.children].indexOf((e.target as HTMLElement).closest('li')!)
+      if (i >= 0 && i !== this.at) this.mark(i)
+    })
+  }
+  sync() { this.button.textContent = this.select.selectedOptions[0]?.textContent ?? '' }
+  private open() {
+    this.menu.replaceChildren(...[...this.select.options].map((option, i) => {
+      const li = document.createElement('li')
+      li.id = `${this.menu.id}-${i}`
+      li.setAttribute('role', 'option')
+      li.setAttribute('aria-selected', String(option.selected))
+      li.textContent = option.textContent
+      return li
+    }))
+    this.menu.hidden = false
+    this.button.setAttribute('aria-expanded', 'true')
+    this.button.focus()
+    this.mark(this.select.selectedIndex)
+  }
+  private close() {
+    this.menu.hidden = true
+    this.button.setAttribute('aria-expanded', 'false')
+    this.button.removeAttribute('aria-activedescendant')
+  }
+  private mark(i: number) {
+    this.at = Math.max(0, Math.min(this.menu.children.length - 1, i))
+    ;[...this.menu.children].forEach((li, k) => li.classList.toggle('at', k === this.at))
+    const li = this.menu.children[this.at]
+    if (li) { this.button.setAttribute('aria-activedescendant', li.id); li.scrollIntoView({ block: 'nearest' }) }
+  }
+  private pick(i: number) {
+    this.close()
+    if (i === this.select.selectedIndex) return
+    this.select.selectedIndex = i
+    this.select.dispatchEvent(new Event('change'))
+  }
+  private key(e: KeyboardEvent) {
+    const shown = !this.menu.hidden
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (shown) this.mark(this.at + (e.key === 'ArrowDown' ? 1 : -1)); else this.open() }
+    else if (shown && (e.key === 'Enter' || e.key === ' ')) this.pick(this.at)
+    else if (shown && e.key === 'Escape') this.close()
+    else return
+    e.preventDefault(); e.stopPropagation() // Space also means play / pause
   }
 }
