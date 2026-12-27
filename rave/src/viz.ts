@@ -241,6 +241,7 @@ export class Timeline {
   private mn: Float32Array = new Float32Array(0); private mx: Float32Array = new Float32Array(0)
   dur = 0
   region: [number, number] = [0, 1] // fractions
+  gain = 1 // scales the drawing, cut off at full scale
   onRegion: (ls: number, le: number) => void = () => {}
   private to: Surface
   private still = document.createElement('canvas') // everything but the playhead
@@ -289,7 +290,7 @@ export class Timeline {
     const { to } = this
     if (!to.begin(true)) return
     if (!this.dur) { to.g.fillStyle = GREY; to.g.fillText('no file loaded: drop audio here', 10, to.h / 2 + 3); return }
-    const key = [to.c.width, to.c.height, ...this.region].join()
+    const key = [to.c.width, to.c.height, this.gain, ...this.region].join()
     if (key !== this.key) {
       this.key = key
       this.still.width = to.c.width; this.still.height = to.c.height
@@ -318,6 +319,7 @@ export class Timeline {
         const i0 = Math.floor((px / w) * B), i1 = Math.max(i0 + 1, Math.floor(((px + 1) / w) * B))
         let lo = 0, hi = 0
         for (let i = i0; i < Math.min(B, i1); i++) { lo = Math.min(lo, this.mn[i]); hi = Math.max(hi, this.mx[i]) }
+        lo = Math.max(-1, lo * this.gain); hi = Math.min(1, hi * this.gain)
         g.moveTo(px + 0.5, mid - hi * amp - 0.4); g.lineTo(px + 0.5, mid - lo * amp + 0.4)
       }
       g.stroke(); g.restore()

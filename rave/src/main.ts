@@ -275,6 +275,7 @@ const loop = (now: number) => {
   const active = now < quietAt
   clock.tick(dt, s ? s.ctx.currentTime : null)
   inScope.frame(sr, active); outScope.frame(sr, active); micScope.frame(sr, active)
+  timeline.gain = st.inGain
   if (source === 'file') timeline.draw(s && pcm ? (paused ? pausedPos : s.playPos()) / timeline.dur : null)
   if (s) {
     const seq = s.bus.i32[I.encSeq], used = s.bus.i32[I.decCalls]
